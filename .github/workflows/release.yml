@@ -37,7 +37,9 @@ jobs:
           security set-keychain-settings -lut 3600 "$KEYCHAIN"
           security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
           printf '%s' "$CERTIFICATE" | base64 -D > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          CERTIFICATE_PASSWORD="$(printf '%s' "$CERTIFICATE_PASSWORD" | tr -d '\r\n' | sed 's/^ *//; s/ *$//')" # stray spaces from pasting
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign ||
+            { echo "::error::DEVELOPER_ID_PASSWORD doesn't open DEVELOPER_ID_CERTIFICATE. Export the certificate again and replace both."; exit 1; }
           rm "$RUNNER_TEMP/certificate.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db

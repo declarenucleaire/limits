@@ -5,3 +5,7 @@
 DerivedData/
 .build/
 dist/
+*.p12
+*.p8
+*.cer
+*.certSigningRequest

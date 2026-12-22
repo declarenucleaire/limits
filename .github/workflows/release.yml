@@ -1,8 +1,12 @@
 name: Release
-# Push a tag such as v1.0.0 to build, sign and notarize that version. It lands as a draft for you to check and publish.
+# Actions > Release > Run workflow, then type the version. This builds, signs and notarizes it, and saves a draft
+# for you to check. Publishing the draft creates the version tag.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number, such as 1.0.0
+        required: true
 permissions:
   contents: write
 jobs:
@@ -10,6 +14,7 @@ jobs:
     runs-on: macos-26-intel # Intel Macs build for both chips, and are less often out of stock
     timeout-minutes: 60
     env:
+      VERSION: ${{ inputs.version }}
       CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}
       CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
       NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
@@ -19,6 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check the signing details are there
         run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Type the version as three numbers, such as 1.0.0."; exit 1; }
           for name in CERTIFICATE CERTIFICATE_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
             [ -n "${!name}" ] || { echo "::error::$name is missing. See docs/RELEASING.md."; exit 1; }
           done
@@ -41,11 +47,11 @@ jobs:
           printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
           echo "NOTARY_KEY_FILE=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
       - name: Build, sign and notarize
-        run: VERSION="${GITHUB_REF_NAME#v}" bash scripts/package.sh
+        run: bash scripts/package.sh
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/Limits.dmg dist/Limits.dmg.sha256 --draft --verify-tag --title "Limits ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "v$VERSION" dist/Limits.dmg dist/Limits.dmg.sha256 --draft --target "$GITHUB_SHA" --title "Limits $VERSION" --generate-notes
       - name: Remove the signing details
         if: always()
         run: |

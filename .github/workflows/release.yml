@@ -43,8 +43,18 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          # Apple's own certificates that vouch for a Developer ID, which build machines don't always have.
+          for ca in DeveloperIDG2CA DeveloperIDCA; do
+            curl -fsSL "https://www.apple.com/certificateauthority/$ca.cer" -o "$RUNNER_TEMP/$ca.cer" && security import "$RUNNER_TEMP/$ca.cer" -k "$KEYCHAIN" || true
+          done
           IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk '/Developer ID Application/ {print $2; exit}')"
-          [ -n "$IDENTITY" ] || { echo "::error::That isn't a Developer ID Application certificate. See docs/RELEASING.md."; exit 1; }
+          if [ -z "$IDENTITY" ]; then
+            echo "What the file holds (kinds only):"
+            security find-identity "$KEYCHAIN" | grep -oE '"[^:"]+|CSSMERR[A-Z_]+|[0-9]+ (valid )?identities' || true
+            security find-certificate -a "$KEYCHAIN" | grep '"labl"' | grep -oE '="[^:"]+' || true
+            echo "::error::No usable Developer ID Application certificate with its private key. See docs/RELEASING.md."
+            exit 1
+          fi
           echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
           printf '%s' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
           echo "NOTARY_KEY_FILE=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"

@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26-intel # Intel Macs build for both chips, and are less often out of stock
     timeout-minutes: 60
     env:
       CERTIFICATE: ${{ secrets.DEVELOPER_ID_CERTIFICATE }}

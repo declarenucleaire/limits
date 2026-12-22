@@ -1,50 +1,67 @@
+<div align="center">
+
+<img src="Resources/icon.png" width="96" alt="">
+
 # Limits
 
-<img src="Resources/icon.png" width="96" alt="Limits icon: three bars filled to different heights">
+See how much of your Claude limits you've used, and whether you'll run out before they reset. Right in your Mac's menu bar.
 
-A small Mac menu bar app that shows how much of your Claude limits you've used, and whether you'll run out before they reset.
+**[Download for Mac](https://github.com/declarenucleaire/limits/releases/latest/download/Limits.dmg)**
 
-- Three bars, always in the same order: **session**, **week** and **Fable**.
-- A line on each bar shows how much of the time has passed. Fill below the line means you're fine.
-- One sentence sums it up, such as "On track" or "At this pace, Fable runs out Thu 3 AM".
-- Optional alerts when you're on course to run out, when a limit is used up, and when it resets.
-- No Dock icon.
+macOS 14 or later, Apple silicon and Intel
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot-light.png" width="680" alt="The Limits panel with bars for session, week and Fable, saying Fable will run out early at this pace, next to its settings">
+</picture>
+
+</div>
 
 ## Install
 
-You need macOS 14 or later, Xcode or Apple's command line tools, [Claude Code](https://code.claude.com/docs/en/setup), and a paid Claude plan.
+1. Download **Limits.dmg** and open it.
+2. Drag **Limits** into **Applications**.
+3. Open Limits. It lives in your menu bar, with no Dock icon.
 
-From the project folder:
+You need a paid Claude plan and [Claude Code](https://code.claude.com/docs/en/setup). If Claude Code isn't on your Mac, Limits offers to install it and helps you sign in.
 
-```
-bash build.sh
-```
+## What it shows
 
-This builds Limits on your Mac, puts it in Applications and opens it. Run it again to update.
+- **Three bars, always in the same order:** session, week and Fable.
+- **A line on each bar for time passed.** Fill below the line means you're fine.
+- **One sentence that sums it up,** such as "On track" or "At this pace, Fable runs out Thu 3 AM".
+- **Alerts, if you want them:** when you're on course to run out, when a limit is used up, and when it resets.
 
-## How it works
+The estimate assumes you'll carry on at your average rate so far, so a busy morning can look worse than it is.
 
-Every few minutes Limits runs Claude Code's own usage command and reads the structured report:
+## Privacy
 
-```
-claude -p /usage --output-format stream-json --verbose
-```
-
-This uses none of your limits. Limits never reads or stores your login, and sends your usage nowhere. Anthropic marks this report as experimental, so a Claude Code update could change it. If that happens, Limits says it couldn't read your limits rather than guessing.
-
-The pace estimate assumes you'll carry on at your average rate so far, so a busy morning can look worse than it is.
-
-## Code
-
-| File | What it does |
-| --- | --- |
-| `Sources/Core.swift` | Reads the report, works out pace, words and alerts |
-| `Sources/App.swift` | Menu bar icon, panel and settings |
-| `build.sh` | Builds and installs the app |
-| `test.sh` | Checks the logic in `Core.swift` |
+Limits asks Claude Code for your usage every few minutes, which uses none of your limits. It never reads or stores your login, and sends your usage nowhere.
 
 ## Remove
 
 Turn off **Start at login** in settings, quit Limits, then drag it from Applications to the Trash.
 
-Limits is a personal project and isn't affiliated with Anthropic.
+## For developers
+
+To build it yourself you need Xcode or Apple's command line tools:
+
+```
+git clone https://github.com/declarenucleaire/limits.git
+cd limits
+bash build.sh
+```
+
+| Path | What it does |
+| --- | --- |
+| `Sources/Core.swift` | Reads the report, works out pace, words and alerts |
+| `Sources/App.swift` | Menu bar icon, panel and settings |
+| `Tests/` | Logic checks, and the code that draws the screenshots |
+| `scripts/` | Makes the app bundle, the download and the screenshots |
+| `docs/RELEASING.md` | How to publish a new version |
+
+The numbers come from `claude -p /usage --output-format stream-json --verbose`. Anthropic marks that report as experimental, so a Claude Code update could change it. If that happens, Limits says it couldn't read your limits rather than guessing.
+
+---
+
+[MIT license](LICENSE). Limits is a personal project and isn't affiliated with Anthropic.

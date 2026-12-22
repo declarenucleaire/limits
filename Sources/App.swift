@@ -446,7 +446,7 @@ struct Overview: View {
                 message(context.date)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 14)
                 footer(context.date)
             }
         }
@@ -467,7 +467,7 @@ struct Overview: View {
             Text("Reading your limits…").foregroundStyle(.secondary)
         } else {
             let summary = verdict(model.limits, now: now)
-            Text(summary.text).fontWeight(.semibold).foregroundStyle(summary.risk.tint)
+            Text(summary.text).fontWeight(.semibold).foregroundStyle(summary.risk.tint).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 
@@ -519,8 +519,10 @@ struct LimitColumn: View {
             .padding(.top, 8)
             .padding(.bottom, 10)
             Text(key.name).fontWeight(.semibold)
-            Text(limit.map { $0.at.map { "Resets\n\(when($0, now: now))" } ?? "\n" } ?? (loaded ? "Not reported\n" : "\n"))
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if loaded {
+                Text(limit.map { $0.at.map { "Resets\n\(when($0, now: now))" } ?? "\n" } ?? "Not reported\n")
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
         }
         .font(.system(size: 13))
         .frame(maxWidth: .infinity)

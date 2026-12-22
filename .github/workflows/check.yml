@@ -1,0 +1,36 @@
+name: Check
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the logic
+        run: bash test.sh
+      - name: Build the download, unsigned
+        run: bash scripts/package.sh
+      - name: Start the app
+        run: |
+          hdiutil attach dist/Limits.dmg -nobrowse -quiet
+          ls -la /Volumes/Limits
+          lipo -info /Volumes/Limits/Limits.app/Contents/MacOS/Limits
+          /Volumes/Limits/Limits.app/Contents/MacOS/Limits & pid=$!
+          sleep 8
+          kill -0 $pid && echo "Running" && kill $pid
+      - name: Draw the screens
+        run: bash scripts/snapshot.sh dist/screens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Limits
+          path: dist
+          retention-days: 7

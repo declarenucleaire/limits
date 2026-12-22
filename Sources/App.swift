@@ -4,7 +4,9 @@ import ServiceManagement
 import SwiftUI
 import UserNotifications
 
+#if !SNAPSHOT
 @main
+#endif
 enum Main {
     @MainActor static let delegate = AppDelegate()
     @MainActor static func main() {
@@ -650,3 +652,22 @@ struct SettingsView: View {
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
+
+// MARK: - Pictures
+
+#if SNAPSHOT
+extension Model {
+    /// Made-up numbers, for the pictures in the README and for checking the design.
+    static func sample(_ session: Int?, _ week: Int, _ fable: Int?, problem: Problem? = nil) -> Model {
+        let model = Model(), now = Date()
+        func at(_ hours: Double) -> Date { Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + hours * 3600) / 3600).rounded() * 3600) }
+        if let session { model.limits[.session] = Limit(pct: session, at: at(3)) }
+        model.limits[.week] = Limit(pct: week, at: at(70))
+        if let fable { model.limits[.fable] = Limit(pct: fable, at: at(70)) }
+        model.updated = now
+        model.problem = problem
+        if problem != nil { model.limits = [:]; model.updated = nil }
+        return model
+    }
+}
+#endif

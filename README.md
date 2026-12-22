@@ -12,7 +12,7 @@ macOS 14 or later, Apple silicon and Intel
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img src="docs/screenshot-light.png" width="680" alt="The Limits panel with bars for session, week and Fable, saying Fable will run out early at this pace, next to its settings">
+  <img src="docs/screenshot-light.png" width="680" alt="The Limits panel with bars for session, week and Fable, saying the session runs out early at this pace, next to its settings">
 </picture>
 
 </div>

@@ -98,7 +98,7 @@ struct WidgetView: View {
                 .foregroundStyle(old ? Color.secondary : summary.risk.tint)
                 .lineLimit(3).minimumScaleFactor(0.85)
             Spacer(minLength: 8)
-            Text("Resets").font(.system(size: 11)).foregroundStyle(.secondary).padding(.bottom, 3).accessibilityHidden(true)
+            Text("Resets").font(.system(size: 11)).foregroundStyle(.secondary).padding(.bottom, 3).opacity(old ? 0.6 : 1).accessibilityHidden(true)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
                 ForEach(keys, id: \.self) { key in
                     if let at = reading.limits[key]?.at, at > entry.date {
@@ -111,9 +111,9 @@ struct WidgetView: View {
             }
             .font(.system(size: 12))
             .lineLimit(1)
+            .opacity(old ? 0.6 : 1)
             .accessibilityHidden(true) // the bars say this too
         }
-        .opacity(old ? 0.6 : 1)
         .frame(maxWidth: .infinity, maxHeight: 128, alignment: .leading) // as tall as the bars and their labels
     }
 }

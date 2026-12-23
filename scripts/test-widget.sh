@@ -44,7 +44,8 @@ open /Applications/Limits.app
 for i in $(seq 20); do pluginkit -m -v -i "$ID" | grep -q "$ID" && break; sleep 2; done
 pluginkit -m -v -i "$ID" | grep "$ID" || { echo "macOS didn't find the widget."; exit 1; }
 sleep 15
-log show --start "$SINCE" --info --style compact --predicate "process IN {\"chronod\", \"LimitsWidget\", \"pkd\", \"amfid\", \"runningboardd\"} AND eventMessage CONTAINS[c] \"limits\"" | grep -v state-capture | cut -c1-700 | head -60 || true
+log show --start "$SINCE" --style compact --predicate '(process == "chronod" AND eventMessage CONTAINS "limits") OR process == "LimitsWidget"' > "$WORK/log" || true
+grep -vE 'state-capture|networkAuth' "$WORK/log" | cut -c1-900 | sed -n 1,45p
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i limits && { echo "Something crashed."; exit 1; }
 open limits://open # as a click on the widget does
 sleep 3

@@ -533,7 +533,7 @@ struct Overview: View {
     private var tip: some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
-                Text("**Limits lives here, in your menu bar.** The line on each bar is how much time has passed. If the fill is below it, you're on pace.")
+                Text("**Limits lives here, in your menu bar.** The line on each bar is how much time has passed. If the fill is below it, you're fine.")
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Got it") { model.welcome() }
             }

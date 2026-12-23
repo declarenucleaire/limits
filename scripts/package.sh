@@ -23,9 +23,14 @@ if [ -n "$SIGN" ]; then codesign --force --options runtime --timestamp --sign "$
 codesign --verify --strict --verbose=2 "$APP"
 notarize "$APP"
 
-ln -s /Applications "$WORK/disk/Applications"
+# The window people see: a picture with an arrow, and the two icons in place.
+xcrun --sdk macosx swiftc -swift-version 5 scripts/background.swift -o "$WORK/background"
+"$WORK/background" "$WORK"
+tiffutil -cathidpicheck "$WORK/background.png" "$WORK/background@2x.png" -out "$WORK/background.tiff" 2>/dev/null
+python3 -m venv "$WORK/python"
+"$WORK/python/bin/pip" install --quiet --disable-pip-version-check dmgbuild==1.6.7
 rm -f "$DMG"
-hdiutil create -volname Limits -srcfolder "$WORK/disk" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+"$WORK/python/bin/dmgbuild" -s scripts/disk.py -D app="$APP" -D background="$WORK/background.tiff" Limits "$DMG"
 if [ -n "$SIGN" ]; then codesign --force --timestamp --sign "$SIGN" "$DMG"; fi
 notarize "$DMG"
 if [ -n "$SIGN" ] && [ -n "${NOTARY_KEY_FILE:-}" ]; then

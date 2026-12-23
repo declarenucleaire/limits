@@ -23,12 +23,15 @@ jobs:
         run: |
           hdiutil attach dist/Limits.dmg -nobrowse -quiet
           ls -la /Volumes/Limits
+          codesign --verify --strict /Volumes/Limits/Limits.app && echo "Signature intact"
           lipo -info /Volumes/Limits/Limits.app/Contents/MacOS/Limits
           /Volumes/Limits/Limits.app/Contents/MacOS/Limits & pid=$!
           sleep 8
           kill -0 $pid && echo "Running" && kill $pid
       - name: Draw the screens
         run: bash scripts/snapshot.sh dist/screens
+      - name: Photograph the download window
+        run: bash scripts/photograph.sh dist/Limits.dmg dist/screens
       - uses: actions/upload-artifact@v4
         with:
           name: Limits

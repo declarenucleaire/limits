@@ -100,6 +100,8 @@ final class Model: ObservableObject {
     @Published var note = ""
     @Published var noteAction: (() -> Void)? // opens the right page of System Settings
     @Published var showsSettings = false
+    @Published var checksForUpdates = UserDefaults.standard.object(forKey: "checksForUpdates") as? Bool ?? true { didSet { save(checksForUpdates, "checksForUpdates") } }
+    @Published private var latest = UserDefaults.standard.string(forKey: "latestVersion") ?? ""
     @Published private(set) var welcomed = UserDefaults.standard.bool(forKey: "welcomed")
 
     @Published var style = Style(rawValue: UserDefaults.standard.string(forKey: "style") ?? "") ?? .bars { didSet { save(style.rawValue, "style") } }
@@ -147,6 +149,7 @@ final class Model: ObservableObject {
         reading = false
         changed()
         schedule()
+        await checkForUpdate()
     }
 
     private func read() async {
@@ -196,6 +199,33 @@ final class Model: ObservableObject {
         }
         await refresh()
         busy = nil
+    }
+
+    // MARK: Updates
+
+    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+    static let downloads = URL(string: "https://github.com/declarenucleaire/limits/releases/latest")!
+
+    /// The newer version, if there is one. Copies built from the source are 0.0.0 and aren't told.
+    var update: String? {
+        #if SNAPSHOT
+        return latest.isEmpty ? nil : latest
+        #else
+        checksForUpdates && Self.version != "0.0.0" && isNewer(latest, than: Self.version) ? latest : nil
+        #endif
+    }
+
+    /// Once a day, asks GitHub for the number of the latest version. Nothing about the person or their usage is sent.
+    private func checkForUpdate() async {
+        let last = UserDefaults.standard.object(forKey: "updateChecked") as? Date ?? .distantPast
+        guard checksForUpdates, Self.version != "0.0.0", -last.timeIntervalSinceNow > 86400 else { return }
+        let address = URL(string: "https://api.github.com/repos/declarenucleaire/limits/releases/latest")!
+        let session = URLSession(configuration: .ephemeral)
+        guard let (data, _) = try? await session.data(from: address) else { return } // offline, so try again next time
+        UserDefaults.standard.set(Date(), forKey: "updateChecked")
+        guard let found = latestVersion(data) else { return }
+        latest = found
+        UserDefaults.standard.set(found, forKey: "latestVersion")
     }
 
     // MARK: Alerts
@@ -501,6 +531,11 @@ struct Overview: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14)
                 if !model.welcomed, !model.stale { tip }
+                if let update = model.update {
+                    Button("Version \(update) is available") { NSWorkspace.shared.open(Model.downloads) }
+                        .controlSize(.small)
+                        .padding(.top, 12)
+                }
                 footer(context.date)
             }
         }
@@ -691,6 +726,10 @@ struct SettingsView: View {
                 Row(title: "Start at login") {
                     Toggle("Start at login", isOn: Binding(get: { model.atLogin }, set: { model.setAtLogin($0) })).toggleStyle(.switch).controlSize(.small)
                 }
+                Divider()
+                Row(title: "Tell me about updates") {
+                    Toggle("Tell me about updates", isOn: $model.checksForUpdates).toggleStyle(.switch).controlSize(.small)
+                }
             }
             if !model.note.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -700,9 +739,9 @@ struct SettingsView: View {
                 .padding(.horizontal, 4)
             }
             HStack {
+                Text("Version \(Model.version)").foregroundStyle(.secondary).padding(.leading, 12)
                 Spacer()
                 QuietButton(action: { NSApp.terminate(nil) }) { Text("Quit Limits") }.keyboardShortcut("q", modifiers: .command)
-                Spacer()
             }
             .padding(.vertical, -6)
         }
@@ -742,7 +781,7 @@ struct SettingsView: View {
 #if SNAPSHOT
 extension Model {
     /// Made-up numbers, for the pictures in the README and for checking the design.
-    static func sample(_ session: Int?, _ week: Int, _ fable: Int?, problem: Problem? = nil, welcomed: Bool = true) -> Model {
+    static func sample(_ session: Int?, _ week: Int, _ fable: Int?, problem: Problem? = nil, welcomed: Bool = true, update: String = "") -> Model {
         let model = Model(), now = Date()
         func at(_ hours: Double) -> Date { Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + hours * 3600) / 3600).rounded() * 3600) }
         if let session { model.limits[.session] = Limit(pct: session, at: at(3)) }
@@ -751,6 +790,7 @@ extension Model {
         model.updated = now
         model.problem = problem
         model.welcomed = welcomed
+        model.latest = update
         if problem == .signedOut { model.limits = [:]; model.updated = nil }
         return model
     }

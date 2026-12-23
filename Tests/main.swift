@@ -22,5 +22,9 @@ eq("signed out",isSignedOut("{\n \"loggedIn\": false\n}"),true); eq("signed in",
 var seen:Seen?; var log:[String]=[]
 for (p,a) in [(20,0.0),(35,0),(60,0),(100,0),(100,0),(4,5),(5,5)] { let at=y[.session]!.at!.addingTimeInterval(a*3600); let r=alert(.session,Limit(pct:p,at:at),seen:seen,now:now); if let b=r.body{log.append(b)}; seen=Seen(pct:p,at:at,told:r.told) }
 eq("alerts",log,["At this pace, Session runs out 9:45 PM. It resets 11:30 PM.","Session is used up until 11:30 PM.","Session has reset. You're at 4%."])
+eq("newer", isNewer("1.10.0", than: "1.9.2"), true); eq("same", isNewer("1.0.0", than: "1.0.0"), false); eq("older", isNewer("1.0.0", than: "1.0.1"), false)
+eq("odd version", isNewer("banana", than: "1.0.0"), false); eq("no version yet", isNewer("", than: "1.0.0"), false)
+eq("tag", latestVersion(Data("{\"tag_name\":\"v1.2.3\"}".utf8)), "1.2.3"); eq("odd tag", latestVersion(Data("{\"tag_name\":\"v1.2.3-<b>\"}".utf8)), nil)
+eq("no releases", latestVersion(Data("{\"message\":\"Not Found\"}".utf8)), nil)
 print(bad == 0 ? "All passed" : "\(bad) failed")
 exit(bad == 0 ? 0 : 1)

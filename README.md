@@ -34,6 +34,10 @@ You need a paid Claude plan and [Claude Code](https://code.claude.com/docs/en/se
 
 The estimate assumes you'll carry on at your average rate so far, so a busy morning can look worse than it is.
 
+## Update
+
+When a new version is out, Limits shows a button in its panel. Download it, quit Limits, and drag the new one into Applications.
+
 ## If something's not right
 
 - **No icon in the menu bar:** it may be hidden behind the notch or by other icons. Quit a menu bar app you don't need. On macOS 26 or later, also check that Limits is allowed in **System Settings > Menu Bar**.
@@ -47,6 +51,8 @@ Limits works with VoiceOver and the keyboard, and follows your Mac's settings fo
 ## Privacy
 
 Limits asks Claude Code for your usage every few minutes, which uses none of your limits. It never reads or stores your login, and sends your usage nowhere.
+
+Once a day it asks GitHub for the number of the latest version, so it can tell you about updates. That sends nothing about you or your usage, and you can turn it off in settings.
 
 ## Remove
 

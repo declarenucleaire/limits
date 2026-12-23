@@ -144,3 +144,22 @@ func when(_ date: Date, now: Date) -> String {
     day.setLocalizedDateFormatFromTemplate("EEE")
     return "\(day.string(from: date)) \(clock)"
 }
+
+// MARK: - Versions
+
+/// The version number in GitHub's answer about the latest release, or nothing if it isn't three plain numbers.
+func latestVersion(_ data: Data) -> String? {
+    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let tag = json["tag_name"] as? String else { return nil }
+    let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+    return numbers(version) == nil ? nil : version
+}
+
+func isNewer(_ version: String, than current: String) -> Bool {
+    guard let new = numbers(version), let old = numbers(current) else { return false }
+    return old.lexicographicallyPrecedes(new)
+}
+
+private func numbers(_ version: String) -> [Int]? {
+    let parts = version.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+    return parts.count == 3 && !parts.contains(nil) ? parts.compactMap { $0 } : nil
+}

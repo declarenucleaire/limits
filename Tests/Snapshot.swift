@@ -14,7 +14,7 @@ enum Snapshot {
             let states: [(String, Model)] = [
                 ("on-track", .sample(24, 41, 38)), ("running-out", .sample(35, 41, 82)), ("used-up", .sample(100, 41, 60)),
                 ("missing-row", .sample(nil, 6, 10)), ("sign-in", .sample(0, 0, 0, problem: .signedOut)),
-                ("welcome", .sample(24, 41, 38, welcomed: false)), ("no-fable", .sample(24, 41, nil)), ("offline", .sample(24, 41, 38, problem: .failed)),
+                ("welcome", .sample(24, 41, 38, welcomed: false)), ("update", .sample(24, 41, 38, update: "1.1.0")), ("no-fable", .sample(24, 41, nil)), ("offline", .sample(24, 41, 38, problem: .failed)),
             ]
             for (state, model) in states {
                 try save(Overview(model: model) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "\(state)-\(name)")

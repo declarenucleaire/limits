@@ -37,15 +37,14 @@ pkill -x Limits || true
 hdiutil detach /Volumes/Limits -force -quiet 2>/dev/null || true # a disk that is already open can't be opened again
 hdiutil attach "$DMG" -nobrowse -quiet -mountpoint "$WORK/disk"
 rm -rf /Applications/Limits.app
+SINCE="$(date '+%Y-%m-%d %H:%M:%S')"
 ditto "$WORK/disk/Limits.app" /Applications/Limits.app
 hdiutil detach "$WORK/disk" -force -quiet || true
 open /Applications/Limits.app
 for i in $(seq 20); do pluginkit -m -v -i "$ID" | grep -q "$ID" && break; sleep 2; done
 pluginkit -m -v -i "$ID" | grep "$ID" || { echo "macOS didn't find the widget."; exit 1; }
 sleep 15
-log show --last 3m --style compact --predicate "process == \"chronod\" AND eventMessage CONTAINS \"$ID\"" > "$WORK/log" || true
-cut -c1-260 "$WORK/log" | head -40
-log show --last 3m --style compact --predicate 'process == "LimitsWidget"' | cut -c1-260 | head -15
+log show --start "$SINCE" --info --style compact --predicate "process IN {\"chronod\", \"LimitsWidget\", \"pkd\", \"amfid\", \"runningboardd\"} AND eventMessage CONTAINS[c] \"limits\"" | grep -v state-capture | cut -c1-700 | head -60 || true
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i limits && { echo "Something crashed."; exit 1; }
 open limits://open # as a click on the widget does
 sleep 3

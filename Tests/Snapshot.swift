@@ -30,6 +30,13 @@ enum Snapshot {
                     try save(view, look, folder, "widget-\(state)-\(wide ? "medium" : "small")-\(name)")
                 }
             }
+            for style in [Style.circles, .number] {
+                let model = Model.sample(24, 41, 38)
+                let before = model.style
+                model.style = style
+                try save(SettingsView(model: model) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "settings-\(style.rawValue.lowercased())-\(name)")
+                model.style = before
+            }
             try save(Icons(), look, folder, "icons-\(name)")
         }
     }
@@ -66,8 +73,8 @@ struct Icons: View {
     var body: some View {
         HStack(spacing: 14) {
             ForEach([false, true], id: \.self) { color in
-                ForEach([Style.bars, .battery], id: \.self) { style in
-                    let model = Model.sample(35, 41, 82), icon = image(style, model, color)
+                ForEach([Style.bars, .battery, .circles], id: \.self) { style in
+                    let model = Model.sample(35, 100, 82), icon = image(style, model, color)
                     Image(nsImage: icon).renderingMode(icon.isTemplate ? .template : .original)
                 }
             }

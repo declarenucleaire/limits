@@ -98,12 +98,13 @@ struct WidgetView: View {
                 .foregroundStyle(old ? Color.secondary : summary.risk.tint)
                 .lineLimit(3).minimumScaleFactor(0.85)
             Spacer(minLength: 8)
+            Text("Resets").font(.system(size: 11)).foregroundStyle(.secondary).padding(.bottom, 3).accessibilityHidden(true)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
                 ForEach(keys, id: \.self) { key in
                     if let at = reading.limits[key]?.at, at > entry.date {
                         GridRow {
-                            Text(key.name)
-                            Text(when(at, now: entry.date)).foregroundStyle(.secondary)
+                            Text(key.name).foregroundStyle(.secondary)
+                            Text(when(at, now: entry.date)).fontWeight(.medium)
                         }
                     }
                 }
@@ -112,7 +113,8 @@ struct WidgetView: View {
             .lineLimit(1)
             .accessibilityHidden(true) // the bars say this too
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .opacity(old ? 0.6 : 1)
+        .frame(maxWidth: .infinity, maxHeight: 128, alignment: .leading) // as tall as the bars and their labels
     }
 }
 
@@ -130,6 +132,7 @@ struct WidgetColumn: View {
         VStack(spacing: 0) {
             Text(limit.map { "\($0.pct)%" } ?? "–")
                 .font(.system(size: 17, weight: .semibold)).monospacedDigit().foregroundStyle(danger.tint)
+                .frame(height: 21) // the same for "100%", which is drawn smaller to fit
             Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint, width: 18, height: height)
                 .padding(.top, 6)
                 .padding(.bottom, 7)

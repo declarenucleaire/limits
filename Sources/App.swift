@@ -20,7 +20,10 @@ enum Main {
 
 // MARK: - State
 
-enum Style: String, CaseIterable { case bars = "Bars", battery = "Battery", number = "Number" }
+enum Style: String, CaseIterable {
+    case bars = "Bars", battery = "Battery", circles = "Circles", number = "Number"
+    var isNumbers: Bool { self == .circles || self == .number } // the numbers are the icon, so they can't be off
+}
 
 enum Numbers: String, CaseIterable {
     case off = "Off", all = "All three", top = "Closest to its limit", session = "Session", week = "Week", fable = "Fable"
@@ -265,6 +268,17 @@ final class Model: ObservableObject {
 
     // MARK: Words
 
+    /// The limits to show a number for: all of them, or the one chosen in settings.
+    var numbered: [Key] {
+        switch numbers {
+        case .off, .all: return keys
+        case .top: return keys.max { (limits[$0]?.pct ?? -1) < (limits[$1]?.pct ?? -1) }.map { [$0] } ?? []
+        case .session: return [.session]
+        case .week: return [.week]
+        case .fable: return [.fable]
+        }
+    }
+
     /// The text beside the icon: all three in bar order, or the one chosen in settings.
     var digits: String {
         switch numbers {
@@ -281,6 +295,7 @@ final class Model: ObservableObject {
 
 @MainActor
 func menuIcon(_ style: Style, _ model: Model) -> NSImage {
+    if style == .circles { return circles(model) }
     let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
     let values = model.keys.map { key -> (pct: CGFloat, ink: NSColor) in
         let limit = model.limits[key]
@@ -322,6 +337,45 @@ func menuIcon(_ style: Style, _ model: Model) -> NSImage {
         return true
     }
     image.isTemplate = !color
+    return image
+}
+
+/// A ring for each limit with its number inside, side by side.
+@MainActor
+private func circles(_ model: Model) -> NSImage {
+    let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
+    let ink = color ? NSColor.labelColor : NSColor.black.withAlphaComponent(faint)
+    let track = color ? NSColor.gray.withAlphaComponent(0.45) : NSColor.black.withAlphaComponent(0.25 * faint)
+    let values = model.numbered.map { key -> (pct: Int?, ink: NSColor) in
+        let hue: NSColor = [.systemBlue, .systemOrange, .systemRed][risk(key, model.limits[key], now: Date()).rawValue]
+        return (model.limits[key]?.pct, color ? hue : ink)
+    }
+    let size: CGFloat = 20, gap: CGFloat = 4, line: CGFloat = 2
+    let image = NSImage(size: NSSize(width: CGFloat(values.count) * (size + gap) - gap, height: size), flipped: false) { _ in
+        for (i, value) in values.enumerated() {
+            let center = NSPoint(x: CGFloat(i) * (size + gap) + size / 2, y: size / 2), radius = (size - line) / 2
+            let ring = NSBezierPath()
+            ring.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360)
+            ring.lineWidth = line
+            track.setStroke()
+            ring.stroke()
+            if let pct = value.pct, pct > 0 {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: 90 - 3.6 * CGFloat(pct), clockwise: true)
+                arc.lineWidth = line
+                arc.lineCapStyle = pct < 100 ? .round : .butt
+                value.ink.setStroke()
+                arc.stroke()
+            }
+            let full = value.pct == 100
+            let font = NSFont.systemFont(ofSize: full ? 7 : 9.5, weight: .bold)
+            let text = NSAttributedString(string: value.pct.map { "\($0)" } ?? "–", attributes: [.font: font, .foregroundColor: ink, .kern: full ? -0.3 : -0.2])
+            text.draw(at: NSPoint(x: center.x - text.size().width / 2 + 0.1, y: center.y - font.capHeight / 2 + font.descender)) // centered on the digits
+        }
+        return true
+    }
+    image.isTemplate = !color
+    image.cacheMode = .never // the number's color follows the menu bar, which can turn light or dark
     return image
 }
 
@@ -391,7 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func draw() {
         guard let button = item?.button else { return }
-        let text = model.style == .number || model.numbers != .off
+        let text = model.style == .number || (model.numbers != .off && model.style != .circles)
         // For people who can't go by color, a mark beside the icon when a limit is in trouble.
         let marked = NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor && !model.stale
             && verdict(model.limits, now: Date()).risk != .fine
@@ -706,14 +760,18 @@ struct SettingsView: View {
             .padding(.bottom, -8)
 
             Card {
-                HStack(spacing: 8) { ForEach(Style.allCases, id: \.self) { choice($0) } }.padding(.vertical, 12)
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow { choice(.bars); choice(.battery) }
+                    GridRow { choice(.circles); choice(.number) }
+                }
+                .padding(.vertical, 12)
                 Row(title: "Color") { Toggle("Color", isOn: $model.color).toggleStyle(.switch).controlSize(.small) }
                     .disabled(model.style == .number)
                 Divider()
                 Row(title: "Numbers") {
                     Picker("Numbers", selection: numbers) {
-                        // Numbers alone can't be off.
-                        ForEach(Numbers.allCases.filter { ($0 != .off || model.style != .number) && ($0 != .fable || model.keys.contains(.fable) || model.numbers == .fable) }, id: \.self) { Text($0.rawValue).tag($0) }
+                        // When the numbers are the icon, they can't be off.
+                        ForEach(Numbers.allCases.filter { ($0 != .off || !model.style.isNumbers) && ($0 != .fable || model.keys.contains(.fable) || model.numbers == .fable) }, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.menu).fixedSize()
                 }
@@ -772,7 +830,7 @@ struct SettingsView: View {
     }
 
     private var numbers: Binding<Numbers> {
-        Binding(get: { model.style == .number && model.numbers == .off ? .all : model.numbers }, set: { model.numbers = $0 })
+        Binding(get: { model.style.isNumbers && model.numbers == .off ? .all : model.numbers }, set: { model.numbers = $0 })
     }
 
     private func choice(_ style: Style) -> some View {

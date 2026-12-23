@@ -5,10 +5,13 @@ set -uo pipefail
 mkdir -p "$2"
 hdiutil detach /Volumes/Limits -quiet 2>/dev/null
 for look in light dark; do
-  if [ $look = dark ]; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle 2>/dev/null; fi
-  killall Finder; sleep 4
+  [ $look = dark ] && dark=true || dark=false
+  osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $dark" ||
+    if $dark; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle; fi
+  killall Finder; sleep 5
   hdiutil attach "$1" -quiet
-  open /Volumes/Limits; sleep 6
+  for try in 1 2 3 4 5 6; do open /Volumes/Limits && break; sleep 5; done
+  sleep 6
   screencapture -x "$2/installer-$look.png" || echo "No picture for $look"
-  hdiutil detach /Volumes/Limits -quiet || hdiutil detach /Volumes/Limits -force -quiet
+  hdiutil detach /Volumes/Limits -force -quiet
 done

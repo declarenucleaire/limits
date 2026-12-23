@@ -30,13 +30,14 @@ jobs:
           kill -0 $pid && echo "Running" && kill $pid
       - name: Update a real copy
         run: bash scripts/test-update.sh
-      - name: Try the widget
-        run: bash scripts/test-widget.sh dist/Limits.dmg
       - name: Draw the screens
         run: bash scripts/snapshot.sh dist/screens
       - name: Photograph the download window
         run: bash scripts/photograph.sh dist/Limits.dmg dist/screens
+      - name: Try the widget
+        run: bash scripts/test-widget.sh dist/Limits.dmg
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Limits
           path: dist

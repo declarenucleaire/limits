@@ -34,6 +34,7 @@ echo "With the widget's permission: $got. Without it: $control."
 [ "$got" = "read 42" ] && [ "$control" = nothing ] || { echo "The widget couldn't read the numbers, or the sandbox wasn't on."; exit 1; }
 
 pkill -x Limits || true
+hdiutil detach /Volumes/Limits -force -quiet 2>/dev/null || true # a disk that is already open can't be opened again
 hdiutil attach "$DMG" -nobrowse -quiet -mountpoint "$WORK/disk"
 rm -rf /Applications/Limits.app
 ditto "$WORK/disk/Limits.app" /Applications/Limits.app

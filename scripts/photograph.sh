@@ -12,7 +12,7 @@ for look in light dark; do
     osascript -e 'tell application "Finder"' -e activate -e 'open disk "Limits"' -e 'end tell' && break
     sleep 5
   done
-  sleep 45 # the icons take a while to draw there
+  sleep 10 # build machines show dashed boxes where the icons go, however long this waits
   screencapture -x "$2/installer-$look.png" || echo "No picture for $look"
   osascript -e 'tell application "Finder" to close every window'
   hdiutil detach /Volumes/Limits -force -quiet

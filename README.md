@@ -12,7 +12,7 @@ Free. macOS 14 or later, Apple silicon and Intel. Signed and notarized by Apple.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
-  <img src="docs/screenshot-light.png" width="680" alt="The Limits panel with bars for session, week and Fable, saying Fable runs out early at this pace, next to its settings">
+  <img src="docs/screenshot-light.png" width="680" alt="The Limits panel with bars for session, week and Fable, saying Fable runs out early at this pace, with the desktop widget below it and the settings beside it">
 </picture>
 
 </div>
@@ -30,6 +30,7 @@ You need a paid Claude plan and [Claude Code](https://code.claude.com/docs/en/se
 - **Three bars, always in the same order:** session, week and Fable. If your plan has no separate Fable limit, you'll see two.
 - **A line on each bar for time passed.** Fill below the line means you're fine.
 - **One sentence that sums it up,** such as "On track" or "At this pace, Fable runs out Thu 3 AM".
+- **The menu bar icon you like:** bars, a battery, circles with numbers inside, or just the numbers.
 - **Alerts, if you want them:** when you're on course to run out, when a limit is used up, and when it resets.
 
 The estimate assumes you'll carry on at your average rate so far, so a busy morning can look worse than it is.

@@ -6,17 +6,17 @@ let size = NSSize(width: 640, height: 400)
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 
 func draw() {
-    // A middle tone on purpose: Finder writes the names in black or white depending on the Mac, and both read well on it.
-    NSColor(srgbRed: 0.769, green: 0.337, blue: 0.169, alpha: 1).setFill()
+    // Light in dark mode too: over a picture, Finder always writes the names in black.
+    NSColor(srgbRed: 0.945, green: 0.937, blue: 0.918, alpha: 1).setFill()
     NSRect(origin: .zero, size: size).fill()
 
     let middle = NSMutableParagraphStyle()
     middle.alignment = .center
-    func line(_ text: String, _ y: CGFloat, _ font: NSFont, _ alpha: CGFloat) {
-        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor.white.withAlphaComponent(alpha), .paragraphStyle: middle])
+    func line(_ text: String, _ y: CGFloat, _ font: NSFont) {
+        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor(srgbRed: 0.106, green: 0.106, blue: 0.102, alpha: 1), .paragraphStyle: middle])
             .draw(in: NSRect(x: 0, y: size.height - y - 40, width: size.width, height: 40))
     }
-    line("Drag Limits into Applications", 44, .systemFont(ofSize: 24, weight: .semibold), 1)
+    line("Drag Limits into Applications", 44, .systemFont(ofSize: 24, weight: .semibold))
 
     // The arrow, level with the middle of the icons.
     let y = size.height - 205, arrow = NSBezierPath()
@@ -28,7 +28,7 @@ func draw() {
     arrow.lineWidth = 6
     arrow.lineCapStyle = .round
     arrow.lineJoinStyle = .round
-    NSColor.white.setStroke()
+    NSColor(srgbRed: 0.91, green: 0.42, blue: 0.23, alpha: 1).setStroke()
     arrow.stroke()
 }
 

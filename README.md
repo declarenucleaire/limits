@@ -4,7 +4,7 @@
 
 # Limits
 
-See how much of your Claude limits you've used, and whether you'll run out before they reset. Right in your Mac's menu bar.
+Your Claude limits in the Mac menu bar, and whether you'll run out before they reset.
 
 **[Download for Mac](https://github.com/declarenucleaire/limits/releases/latest/download/Limits.dmg)**
 

@@ -6,9 +6,9 @@
 
 Your Claude limits in the Mac menu bar, and whether you'll run out before they reset.
 
-**[Download for Mac](https://github.com/declarenucleaire/limits/releases/latest/download/Limits.dmg)**
+<a href="https://github.com/declarenucleaire/limits/releases/latest/download/Limits.dmg"><img src="docs/download.svg" width="236" height="52" alt="Download for Mac"></a>
 
-macOS 14 or later, Apple silicon and Intel
+Free. macOS 14 or later, Apple silicon and Intel. Signed and notarized by Apple.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
@@ -44,9 +44,11 @@ When a new version is out, Limits shows a button in its panel. Download it, quit
 - **"Couldn't update":** check your internet connection. Limits keeps the last numbers and tries again by itself.
 - **No alerts:** check that Limits is allowed in **System Settings > Notifications**.
 
+Still stuck? [Open an issue](https://github.com/declarenucleaire/limits/issues/new/choose).
+
 ## Accessibility
 
-Limits works with VoiceOver and the keyboard, and follows your Mac's settings for Reduce Motion, Increase Contrast and Differentiate Without Color. Warnings are always written in words too.
+Every bar and control has a VoiceOver description, and warnings are always written in words as well as shown in color. Limits follows your Mac's settings for Reduce Motion, Increase Contrast and Differentiate Without Color. If something is hard to use, please [open an issue](https://github.com/declarenucleaire/limits/issues/new/choose).
 
 ## Privacy
 
@@ -74,6 +76,7 @@ bash build.sh
 | `Sources/App.swift` | Menu bar icon, panel and settings |
 | `Tests/` | Logic checks, and the code that draws the screenshots |
 | `scripts/` | Makes the app bundle, the download and the screenshots |
+| `CHANGELOG.md` | What changed in each version |
 | `docs/RELEASING.md` | How to publish a new version |
 
 The numbers come from `claude -p /usage --output-format stream-json --verbose`. Anthropic marks that report as experimental, so a Claude Code update could change it. If that happens, Limits says it couldn't read your limits rather than guessing.

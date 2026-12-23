@@ -1,0 +1,34 @@
+name: Something's not working
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public, so please leave out logins, keys and anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A screenshot of the panel helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Limits version
+      description: At the bottom of the settings in the panel
+      placeholder: 1.0.1
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: numbers
+    attributes:
+      label: If the numbers look wrong, do they match Settings > Usage in Claude?
+      options: ["Not about the numbers", "They don't match", "They match, but the prediction seems off"]

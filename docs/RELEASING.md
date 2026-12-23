@@ -2,8 +2,9 @@
 
 ## A new version
 
-1. On GitHub, open **Actions > Release** and click **Run workflow**.
-2. Type the version number, such as `1.0.1`, and click the green **Run workflow** button.
+1. Add a section for the new version at the top of `CHANGELOG.md`. It becomes the release notes.
+2. On GitHub, open **Actions > Release** and click **Run workflow**.
+3. Type the version number, such as `1.0.1`, and click the green **Run workflow** button.
 
 GitHub builds the app, signs it, has Apple check it, and saves a **draft** on the Releases page. Download the draft, try it, then press **Publish release**. The Download button in the README always points to the latest published version.
 

@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest something for Limits
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would make Limits better for you?
+      description: What you're trying to do helps more than a specific feature.
+    validations:
+      required: true

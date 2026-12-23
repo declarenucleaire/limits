@@ -6,12 +6,15 @@ mkdir -p "$2"
 hdiutil detach /Volumes/Limits -quiet 2>/dev/null
 for look in light dark; do
   [ $look = dark ] && dark=true || dark=false
-  osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $dark" ||
-    if $dark; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle; fi
-  killall Finder; sleep 5
+  osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $dark"
   hdiutil attach "$1" -quiet
-  for try in 1 2 3 4 5 6; do open /Volumes/Limits && break; sleep 5; done
-  sleep 6
+  for try in $(seq 12); do # Finder can be slow to start on a fresh machine
+    osascript -e 'tell application "Finder"' -e activate -e 'open disk "Limits"' -e 'end tell' && break
+    sleep 5
+  done
+  sleep 10
   screencapture -x "$2/installer-$look.png" || echo "No picture for $look"
+  osascript -e 'tell application "Finder" to close every window'
   hdiutil detach /Volumes/Limits -force -quiet
+  sleep 2
 done

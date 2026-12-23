@@ -203,7 +203,11 @@ final class Model: ObservableObject {
 
     // MARK: Updates
 
+    #if SNAPSHOT
+    static let version = "1.0.0"
+    #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+    #endif
     static let downloads = URL(string: "https://github.com/declarenucleaire/limits/releases/latest")!
 
     /// The newer version, if there is one. Copies built from the source are 0.0.0 and aren't told.

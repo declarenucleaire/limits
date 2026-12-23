@@ -24,12 +24,14 @@ jobs:
           NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Type the version as three numbers, such as 1.0.0."; exit 1; }
-          for name in CERTIFICATE CERTIFICATE_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+          for name in CERTIFICATE CERTIFICATE_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID UPDATE_KEY; do
             [ -n "${!name}" ] || { echo "::error::$name is missing. See docs/RELEASING.md."; exit 1; }
           done
           awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          xcrun swift scripts/public-key.swift >/dev/null || { echo "::error::UPDATE_KEY isn't a key. See docs/RELEASING.md."; exit 1; }
           grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::Add a section for $VERSION to CHANGELOG.md first."; exit 1; }
       - name: Test the logic
         run: bash test.sh
@@ -69,11 +71,12 @@ jobs:
         env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: bash scripts/package.sh
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VERSION" dist/Limits.dmg dist/Limits.dmg.sha256 --draft --target "$GITHUB_SHA" --title "Limits $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+        run: gh release create "v$VERSION" dist/Limits.dmg dist/Limits.dmg.sha256 dist/appcast.xml --draft --target "$GITHUB_SHA" --title "Limits $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Remove the signing details
         if: always()
         run: |

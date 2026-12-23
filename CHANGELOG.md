@@ -2,6 +2,14 @@
 
 Each release takes its notes from the matching section here.
 
+## 1.0.4
+
+- Limits now updates itself: click the button in the panel and it downloads, installs and restarts
+- Check for updates whenever you like, next to the version number in settings
+- If a check for updates fails, Limits now says so and lets you try again
+
+This is the last version you need to install by hand: download `Limits.dmg`, quit Limits, and drag the new one into Applications.
+
 ## 1.0.3
 
 - Fixes a rare freeze where the numbers stopped updating until Limits was reopened

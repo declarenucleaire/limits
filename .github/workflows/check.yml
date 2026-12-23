@@ -12,7 +12,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-26-intel # Intel Macs build for both chips, and are less often out of stock
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Test the logic
@@ -28,6 +28,8 @@ jobs:
           /Volumes/Limits/Limits.app/Contents/MacOS/Limits & pid=$!
           sleep 8
           kill -0 $pid && echo "Running" && kill $pid
+      - name: Update a real copy
+        run: bash scripts/test-update.sh
       - name: Draw the screens
         run: bash scripts/snapshot.sh dist/screens
       - name: Photograph the download window

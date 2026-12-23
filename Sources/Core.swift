@@ -147,13 +147,6 @@ func when(_ date: Date, now: Date) -> String {
 
 // MARK: - Versions
 
-/// The version number in GitHub's answer about the latest release, or nothing if it isn't three plain numbers.
-func latestVersion(_ data: Data) -> String? {
-    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let tag = json["tag_name"] as? String else { return nil }
-    let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-    return numbers(version) == nil ? nil : version
-}
-
 func isNewer(_ version: String, than current: String) -> Bool {
     guard let new = numbers(version), let old = numbers(current) else { return false }
     return old.lexicographicallyPrecedes(new)

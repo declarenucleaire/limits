@@ -30,7 +30,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 echo "Building Limits (this takes about a minute)…"
 bash scripts/bundle.sh "$WORK/Limits.app"
-codesign --force --sign - "$WORK/Limits.app" 2>/dev/null
+bash scripts/sign.sh "$WORK/Limits.app" 2>/dev/null
 
 # Swap in the new version only now that it has built.
 pkill -f "$APP/Contents/MacOS/Limits" 2>/dev/null || true

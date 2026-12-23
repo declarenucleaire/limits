@@ -36,7 +36,9 @@ The estimate assumes you'll carry on at your average rate so far, so a busy morn
 
 ## Update
 
-When a new version is out, Limits shows a button in its panel. Download it, quit Limits, and drag the new one into Applications.
+When a new version is out, a button appears in the panel. Click it, and Limits updates itself and restarts. To look for one yourself, click **Check for updates** in settings.
+
+On 1.0.3 or earlier, update by hand this once: download the new version, quit Limits, and drag the new one into Applications.
 
 ## If something's not right
 
@@ -54,7 +56,7 @@ Every bar and control has a VoiceOver description, and warnings are always writt
 
 Limits asks Claude Code for your usage every few minutes, which uses none of your limits. It never reads or stores your login, and sends your usage nowhere.
 
-Once a day it asks GitHub for the number of the latest version, so it can tell you about updates. That sends nothing about you or your usage, and you can turn it off in settings.
+Once a day it asks GitHub whether there is a new version. That sends nothing about you or your usage, and you can turn it off in settings.
 
 ## Remove
 
@@ -75,6 +77,7 @@ bash build.sh
 | `Sources/Core.swift` | Reads the report, works out pace, words and alerts |
 | `Sources/ClaudeCode.swift` | Finds Claude Code and runs it |
 | `Sources/App.swift` | Menu bar icon, panel and settings |
+| `Sources/Updater.swift` | Shows updates in the panel. [Sparkle](https://sparkle-project.org) downloads, verifies and installs them |
 | `Tests/` | Logic checks, and the code that draws the screenshots |
 | `scripts/` | Makes the app bundle, the download and the screenshots |
 | `CHANGELOG.md` | What changed in each version |

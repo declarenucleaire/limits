@@ -6,13 +6,15 @@
 2. On GitHub, open **Actions > Release** and click **Run workflow**.
 3. Type the version number, such as `1.0.4`, and click the green **Run workflow** button.
 
-GitHub builds the app, signs it, has Apple check it, and saves a **draft** on the Releases page. Download the draft, try it, then press **Publish release**. The Download button in the README always points to the latest published version.
+GitHub builds the app, signs it, has Apple check it, and saves a **draft** on the Releases page. Download the draft, try it, then press **Publish release**. The Download button in the README always points to the latest published version, and installed copies find it within a day.
+
+Keep `appcast.xml` in the release: it is how installed copies learn about the new version.
 
 ## Setting up signing, once
 
 This needs an Apple Developer Program membership. Your name, or your organization's, is part of the signature and visible to anyone who looks.
 
-Add these five under **Settings > Secrets and variables > Actions > New repository secret**. GitHub hides them once saved. Never commit them or paste them into a chat.
+Add these six under **Settings > Secrets and variables > Actions > New repository secret**. GitHub hides them once saved. Never commit them or paste them into a chat.
 
 | Name | What to paste |
 | --- | --- |
@@ -21,6 +23,7 @@ Add these five under **Settings > Secrets and variables > Actions > New reposito
 | `NOTARY_KEY` | Everything inside the `.p8` file |
 | `NOTARY_KEY_ID` | The Key ID |
 | `NOTARY_ISSUER_ID` | The Issuer ID |
+| `UPDATE_KEY` | The update key |
 
 **The certificate**
 
@@ -33,5 +36,9 @@ Add these five under **Settings > Secrets and variables > Actions > New reposito
 1. In [App Store Connect](https://appstoreconnect.apple.com/access/integrations/api), open **Users and Access > Integrations > App Store Connect API > Team Keys**.
 2. Make a key with **Developer** access and download the `.p8` file. Apple only lets you download it once.
 3. The Key ID is beside the key, and the Issuer ID is above the list.
+
+**The update key**
+
+Installed copies only accept updates signed with this key. In Terminal, run `openssl rand -base64 32 | tr -d '\n' | pbcopy`, which copies a new one. Save it in your password manager first, then as the secret. Use the same key for every release: if you lose or change it, people may have to update by hand.
 
 Afterwards, keep `limits.p12` and the `.p8` file somewhere safe, such as a password manager, and delete them from Downloads.

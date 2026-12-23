@@ -73,6 +73,7 @@ bash build.sh
 | Path | What it does |
 | --- | --- |
 | `Sources/Core.swift` | Reads the report, works out pace, words and alerts |
+| `Sources/ClaudeCode.swift` | Finds Claude Code and runs it |
 | `Sources/App.swift` | Menu bar icon, panel and settings |
 | `Tests/` | Logic checks, and the code that draws the screenshots |
 | `scripts/` | Makes the app bundle, the download and the screenshots |

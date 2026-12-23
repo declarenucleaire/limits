@@ -4,7 +4,7 @@
 
 1. Add a section for the new version at the top of `CHANGELOG.md`. It becomes the release notes.
 2. On GitHub, open **Actions > Release** and click **Run workflow**.
-3. Type the version number, such as `1.0.1`, and click the green **Run workflow** button.
+3. Type the version number, such as `1.0.4`, and click the green **Run workflow** button.
 
 GitHub builds the app, signs it, has Apple check it, and saves a **draft** on the Releases page. Download the draft, try it, then press **Publish release**. The Download button in the README always points to the latest published version.
 
@@ -24,7 +24,7 @@ Add these five under **Settings > Secrets and variables > Actions > New reposito
 
 **The certificate**
 
-1. In Xcode, open **Settings > Accounts**, choose your team, then **Manage Certificates > + > Developer ID Application**. Only the account holder can make one.
+1. In Xcode, open **Settings > Accounts**, choose your team, then **Manage Certificates > + > Developer ID Application**. Only the account holder can make one. If Xcode refuses, make it on [Apple's website](https://developer.apple.com/account/resources/certificates/add) instead.
 2. In Keychain Access, under **login > My Certificates**, right-click **Developer ID Application**, choose **Export**, save it as `limits.p12` in Downloads, and give it a new password.
 3. In Terminal, run `base64 -i ~/Downloads/limits.p12 | pbcopy`. That copies it as text, ready to paste.
 

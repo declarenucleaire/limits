@@ -14,7 +14,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$WORK/icon.iconset"
 SLICES=()
 for arch in ${ARCHS:-$(uname -m)}; do
   xcrun --sdk macosx swiftc -O -swift-version 5 -parse-as-library -module-name Limits \
-    -target "$arch-apple-macos14.0" Sources/Core.swift Sources/App.swift -o "$WORK/Limits-$arch"
+    -target "$arch-apple-macos14.0" Sources/Core.swift Sources/ClaudeCode.swift Sources/App.swift -o "$WORK/Limits-$arch"
   SLICES+=("$WORK/Limits-$arch")
 done
 lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/Limits"

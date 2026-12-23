@@ -26,5 +26,21 @@ eq("newer", isNewer("1.10.0", than: "1.9.2"), true); eq("same", isNewer("1.0.0",
 eq("odd version", isNewer("banana", than: "1.0.0"), false); eq("no version yet", isNewer("", than: "1.0.0"), false)
 eq("tag", latestVersion(Data("{\"tag_name\":\"v1.2.3\"}".utf8)), "1.2.3"); eq("odd tag", latestVersion(Data("{\"tag_name\":\"v1.2.3-<b>\"}".utf8)), nil)
 eq("no releases", latestVersion(Data("{\"message\":\"Not Found\"}".utf8)), nil)
+func timed(_ script: String, _ timeout: Double) async -> (output: String, code: Int32, seconds: Double) {
+    let start = Date(), result = await ClaudeCode.run("/bin/sh", ["-c", script], timeout: timeout)
+    return (result.output, result.code, Date().timeIntervalSince(start))
+}
+let plain = await timed("echo hello", 10); eq("runs", plain.output, "hello\n"); eq("code", plain.code, 0)
+let large = await timed("head -c 3000000 /dev/zero | tr '\\0' x", 20); eq("long output", large.output.count, 3_000_000)
+let leaves = await timed("sleep 20 & echo hello", 10); eq("something left running", leaves.output, "hello\n")
+#if os(macOS)
+eq("comes back soon", leaves.seconds < 4, true)
+#else
+eq("comes back in the end", leaves.seconds < 16, true) // Swift on Linux counts the leftover as still running
+#endif
+
+let stuck = await timed("echo hello; exec sleep 20", 1); eq("stuck", stuck.output, "hello\n"); eq("gives up", stuck.seconds < 6, true)
+let stubborn = await timed("trap '' TERM; while true; do sleep 1; done", 1); eq("ignores being asked to stop", stubborn.seconds < 8, true)
+let absent = await ClaudeCode.run("/nowhere/claude", [], timeout: 5); eq("not there", absent.code, 127)
 print(bad == 0 ? "All passed" : "\(bad) failed")
 exit(bad == 0 ? 0 : 1)

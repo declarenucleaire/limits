@@ -17,54 +17,6 @@ enum Main {
     }
 }
 
-// MARK: - Running Claude Code
-
-enum ClaudeCode {
-    struct Result { var code: Int32; var output: String }
-
-    static func find() async -> String? {
-        let home = NSHomeDirectory(), files = FileManager.default
-        var places = [".local/bin", ".claude/local", ".homebrew/bin"].map { "\(home)/\($0)/claude" }
-        places += ["/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-        if let known = places.first(where: { files.isExecutableFile(atPath: $0) }) { return known }
-        // Installed some other way, such as npm with nvm: ask the person's own shell where it is.
-        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let answer = await run(shell, ["-l", "-i", "-c", "command -v claude"], timeout: 10).output
-        return answer.split(separator: "\n").map(String.init).last { $0.hasPrefix("/") && files.isExecutableFile(atPath: $0) }
-    }
-
-    /// Runs a program away from the main thread and returns what it printed.
-    static func run(_ program: String, _ arguments: [String], timeout: TimeInterval) async -> Result {
-        await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .utility).async {
-                let process = Process(), pipe = Pipe()
-                process.executableURL = URL(fileURLWithPath: program)
-                process.arguments = arguments
-                process.currentDirectoryURL = FileManager.default.temporaryDirectory
-                var environment = ProcessInfo.processInfo.environment
-                environment["ANTHROPIC_API_KEY"] = nil // report the plan's limits, not an API key's
-                environment["ANTHROPIC_AUTH_TOKEN"] = nil
-                let beside = (program as NSString).deletingLastPathComponent // where npm keeps node too
-                environment["PATH"] = "\(beside):\(NSHomeDirectory())/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-                process.environment = environment
-                process.standardInput = FileHandle.nullDevice
-                process.standardOutput = pipe
-                process.standardError = FileHandle.nullDevice
-                do { try process.run() } catch {
-                    done.resume(returning: Result(code: 127, output: ""))
-                    return
-                }
-                let stop = DispatchWorkItem { if process.isRunning { process.terminate() } }
-                DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: stop)
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                stop.cancel()
-                done.resume(returning: Result(code: process.terminationStatus, output: String(decoding: data, as: UTF8.self)))
-            }
-        }
-    }
-}
-
 // MARK: - State
 
 enum Style: String, CaseIterable { case bars = "Bars", battery = "Battery", number = "Number" }
@@ -97,6 +49,7 @@ final class Model: ObservableObject {
     @Published private(set) var updated: Date?
     @Published private(set) var problem: Problem?
     @Published private(set) var busy: String?
+    @Published private(set) var installFailed = false
     @Published var note = ""
     @Published var noteAction: (() -> Void)? // opens the right page of System Settings
     @Published var showsSettings = false
@@ -191,6 +144,7 @@ final class Model: ObservableObject {
             busy = "Installing Claude Code… this can take a few minutes."
             // The documented macOS install command: code.claude.com/docs/en/setup
             _ = await ClaudeCode.run("/bin/bash", ["-c", "curl -fsSL https://claude.ai/install.sh | /bin/bash"], timeout: 600)
+            installFailed = await ClaudeCode.find() == nil
         case .signedOut:
             busy = "Finish signing in in your browser…"
             if let claude = await ClaudeCode.find() { _ = await ClaudeCode.run(claude, ["auth", "login", "--claudeai"], timeout: 300) }
@@ -204,7 +158,7 @@ final class Model: ObservableObject {
     // MARK: Updates
 
     #if SNAPSHOT
-    static let version = "1.0.0"
+    static let version = "1.0.3"
     #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     #endif
@@ -553,7 +507,9 @@ struct Overview: View {
             }
         } else if let problem = model.blocker {
             VStack(spacing: 10) {
-                Text(problem.text).foregroundStyle(.secondary)
+                Text(problem == .missing && model.installFailed
+                     ? "The install didn't finish. Check your internet connection and try again, or get Claude Code from claude.com/claude-code." : problem.text)
+                    .foregroundStyle(.secondary)
                 Button(problem.button) { Task { await model.fix() } }.controlSize(.large).buttonStyle(.borderedProminent)
             }
         } else if model.limits.isEmpty {

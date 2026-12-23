@@ -22,11 +22,15 @@ enum Main {
 enum ClaudeCode {
     struct Result { var code: Int32; var output: String }
 
-    static func find() -> String? {
+    static func find() async -> String? {
         let home = NSHomeDirectory(), files = FileManager.default
         var places = [".local/bin", ".claude/local", ".homebrew/bin"].map { "\(home)/\($0)/claude" }
         places += ["/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-        return places.first { files.isExecutableFile(atPath: $0) }
+        if let known = places.first(where: { files.isExecutableFile(atPath: $0) }) { return known }
+        // Installed some other way, such as npm with nvm: ask the person's own shell where it is.
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let answer = await run(shell, ["-l", "-i", "-c", "command -v claude"], timeout: 10).output
+        return answer.split(separator: "\n").map(String.init).last { $0.hasPrefix("/") && files.isExecutableFile(atPath: $0) }
     }
 
     /// Runs a program away from the main thread and returns what it printed.
@@ -40,7 +44,8 @@ enum ClaudeCode {
                 var environment = ProcessInfo.processInfo.environment
                 environment["ANTHROPIC_API_KEY"] = nil // report the plan's limits, not an API key's
                 environment["ANTHROPIC_AUTH_TOKEN"] = nil
-                environment["PATH"] = "\(NSHomeDirectory())/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+                let beside = (program as NSString).deletingLastPathComponent // where npm keeps node too
+                environment["PATH"] = "\(beside):\(NSHomeDirectory())/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
                 process.environment = environment
                 process.standardInput = FileHandle.nullDevice
                 process.standardOutput = pipe
@@ -74,7 +79,7 @@ enum Problem {
         switch self {
         case .missing: return "Limits reads your usage through Claude Code, which isn't on this Mac. This runs Anthropic's official installer."
         case .signedOut: return "Sign in to Claude Code once so it can report your limits. Your browser will open."
-        case .failed: return "Claude Code didn't return your limits. Limits will keep trying."
+        case .failed: return "Couldn't read your limits. Check your internet connection, and that you're on a paid Claude plan."
         }
     }
     var button: String {
@@ -93,6 +98,9 @@ final class Model: ObservableObject {
     @Published private(set) var problem: Problem?
     @Published private(set) var busy: String?
     @Published var note = ""
+    @Published var noteAction: (() -> Void)? // opens the right page of System Settings
+    @Published var showsSettings = false
+    @Published private(set) var welcomed = UserDefaults.standard.bool(forKey: "welcomed")
 
     @Published var style = Style(rawValue: UserDefaults.standard.string(forKey: "style") ?? "") ?? .bars { didSet { save(style.rawValue, "style") } }
     @Published var numbers = Numbers(rawValue: UserDefaults.standard.string(forKey: "numbers") ?? "") ?? .off { didSet { save(numbers.rawValue, "numbers") } }
@@ -109,7 +117,21 @@ final class Model: ObservableObject {
         return (try? JSONDecoder().decode([String: Seen].self, from: data)) ?? [:]
     }()
 
-    var stale: Bool { problem != nil || limits.isEmpty }
+    /// The limits this plan has. Not every plan has one for Fable, so an empty column isn't shown for it.
+    var keys: [Key] { limits.isEmpty ? Key.allCases : Key.allCases.filter { $0 != .fable || limits[$0] != nil } }
+
+    /// A problem worth interrupting for. One missed update isn't, while the last numbers are recent.
+    var blocker: Problem? {
+        if problem == .failed, !limits.isEmpty, let updated, -updated.timeIntervalSinceNow < 1800 { return nil }
+        return problem
+    }
+
+    var stale: Bool { blocker != nil || limits.isEmpty }
+
+    func welcome() {
+        welcomed = true
+        UserDefaults.standard.set(true, forKey: "welcomed")
+    }
 
     private func save(_ value: Any, _ key: String) {
         UserDefaults.standard.set(value, forKey: key)
@@ -128,7 +150,7 @@ final class Model: ObservableObject {
     }
 
     private func read() async {
-        guard let claude = ClaudeCode.find() else { problem = .missing; return }
+        guard let claude = await ClaudeCode.find() else { problem = .missing; return }
         let report = await ClaudeCode.run(claude, ["-p", "/usage", "--output-format", "stream-json", "--verbose",
                                                    "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""], timeout: 45)
         if let found = parseUsage(report.output) {
@@ -146,7 +168,8 @@ final class Model: ObservableObject {
     private func schedule() {
         timer?.invalidate()
         let resets = limits.values.compactMap { $0.at?.timeIntervalSinceNow }.filter { $0 > 0 }.map { $0 + 20 }
-        let wait = min(Double(minutes) * 60, resets.min() ?? .infinity)
+        let usual = Double(problem == .failed ? min(minutes, 2) : minutes) * 60 // sooner after a miss
+        let wait = min(usual, resets.min() ?? .infinity)
         let next = Timer(timeInterval: wait, repeats: false) { [weak self] _ in
             Task { @MainActor in await self?.refresh() }
         }
@@ -167,7 +190,7 @@ final class Model: ObservableObject {
             _ = await ClaudeCode.run("/bin/bash", ["-c", "curl -fsSL https://claude.ai/install.sh | /bin/bash"], timeout: 600)
         case .signedOut:
             busy = "Finish signing in in your browser…"
-            if let claude = ClaudeCode.find() { _ = await ClaudeCode.run(claude, ["auth", "login", "--claudeai"], timeout: 300) }
+            if let claude = await ClaudeCode.find() { _ = await ClaudeCode.run(claude, ["auth", "login", "--claudeai"], timeout: 300) }
         case .failed, nil:
             busy = "Reading your limits…"
         }
@@ -202,6 +225,13 @@ final class Model: ObservableObject {
         } catch { return false }
     }
 
+    private func alertsAreOff() {
+        alerts = false
+        UserDefaults.standard.set(false, forKey: "alerts")
+        note = "macOS is blocking notifications from Limits."
+        noteAction = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) }
+    }
+
     func setAlerts(_ on: Bool) {
         note = ""
         alerts = on
@@ -209,14 +239,19 @@ final class Model: ObservableObject {
         guard on else { return }
         Task {
             let allowed = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
-            guard allowed else {
-                alerts = false
-                UserDefaults.standard.set(false, forKey: "alerts")
-                note = "Notifications are off for Limits. Turn them on in System Settings, under Notifications."
-                return
-            }
+            guard allowed else { return alertsAreOff() }
             await notify("Alerts are on.")
             await sendAlerts()
+        }
+    }
+
+    /// The switches follow what System Settings says, which can change behind the app's back.
+    func checkSwitches() {
+        note = ""
+        atLogin = SMAppService.mainApp.status == .enabled
+        guard alerts else { return }
+        Task {
+            if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied { alertsAreOff() }
         }
     }
 
@@ -224,9 +259,10 @@ final class Model: ObservableObject {
         note = ""
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch { note = "That didn't work. You can add Limits in System Settings, under Login Items." }
+        } catch { note = "That didn't work. You can add Limits yourself in System Settings." }
         atLogin = SMAppService.mainApp.status == .enabled
-        if on, SMAppService.mainApp.status == .requiresApproval { note = "Allow Limits in System Settings, under Login Items." }
+        if on, SMAppService.mainApp.status == .requiresApproval { note = "Allow Limits in System Settings to finish." }
+        noteAction = { SMAppService.openSystemSettingsLoginItems() }
     }
 
     // MARK: Words
@@ -234,7 +270,7 @@ final class Model: ObservableObject {
     /// The text beside the icon: all three in bar order, or the one chosen in settings.
     var digits: String {
         switch numbers {
-        case .off, .all: return Key.allCases.map { limits[$0].map { "\($0.pct)" } ?? "–" }.joined(separator: " · ")
+        case .off, .all: return keys.map { limits[$0].map { "\($0.pct)" } ?? "–" }.joined(separator: " · ")
         case .top: return limits.values.map(\.pct).max().map { "\($0)%" } ?? "–"
         case .session, .week, .fable:
             let key: Key = numbers == .session ? .session : numbers == .week ? .week : .fable
@@ -248,7 +284,7 @@ final class Model: ObservableObject {
 @MainActor
 func menuIcon(_ style: Style, _ model: Model) -> NSImage {
     let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
-    let values = Key.allCases.map { key -> (pct: CGFloat, ink: NSColor) in
+    let values = model.keys.map { key -> (pct: CGFloat, ink: NSColor) in
         let limit = model.limits[key]
         let hue: NSColor = [.systemBlue, .systemOrange, .systemRed][risk(key, limit, now: Date()).rawValue]
         return (CGFloat(limit?.pct ?? 0) / 100, color ? hue : NSColor.black.withAlphaComponent(faint))
@@ -277,12 +313,12 @@ func menuIcon(_ style: Style, _ model: Model) -> NSImage {
             outline.stroke()
             shell.setFill()
             NSBezierPath(roundedRect: NSRect(x: 16.5, y: 7, width: 1.25, height: 4), xRadius: 0.6, yRadius: 0.6).fill()
-            for (i, value) in values.enumerated() { // top down
-                bar(NSRect(x: 2.5, y: 11 - CGFloat(i) * 3.125, width: 11.5, height: 2.25), 0.75, value, upright: false)
+            for (i, value) in values.enumerated() { // top down, centered
+                bar(NSRect(x: 2.5, y: 7.875 + (CGFloat(values.count - 1) / 2 - CGFloat(i)) * 3.125, width: 11.5, height: 2.25), 0.75, value, upright: false)
             }
         } else {
             for (i, value) in values.enumerated() {
-                bar(NSRect(x: 1.25 + CGFloat(i) * 5.5, y: 1.5, width: 4.5, height: 15), 1.25, value, upright: true)
+                bar(NSRect(x: 1.25 + CGFloat(3 - values.count) * 2.75 + CGFloat(i) * 5.5, y: 1.5, width: 4.5, height: 15), 1.25, value, upright: true)
             }
         }
         return true
@@ -318,14 +354,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
         draw()
         Task { await model.refresh() }
+        if !model.welcomed { // a menu bar app opens to nothing, so show where it went
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.openPanel() }
+        }
+    }
+
+    /// Opening Limits again from Applications shows the panel.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openPanel()
+        return false
+    }
+
+    private func openPanel() {
+        guard let button = item?.button, !popover.isShown else { return }
+        model.showsSettings = false
+        model.checkSwitches()
+        model.refreshIfOld()
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
     }
 
     private func draw() {
         guard let button = item?.button else { return }
         let text = model.style == .number || model.numbers != .off
+        // For people who can't go by color, a mark beside the icon when a limit is in trouble.
+        let marked = NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor && !model.stale
+            && verdict(model.limits, now: Date()).risk != .fine
         button.image = model.style == .number ? nil : menuIcon(model.style, model)
-        button.title = text ? (model.style == .number ? model.digits : " \(model.digits)") : ""
-        button.imagePosition = model.style == .number ? .noImage : text ? .imageLeading : .imageOnly
+        button.title = (text ? (model.style == .number ? model.digits : " \(model.digits)") : "") + (marked ? " !" : "")
+        button.imagePosition = model.style == .number ? .noImage : text || marked ? .imageLeading : .imageOnly
         let summary = model.stale ? "Limits" : "\(verdict(model.limits, now: Date()).text). " + Key.allCases.compactMap { key in
             model.limits[key].map { "\(key.name) \($0.pct)%" }
         }.joined(separator: ", ")
@@ -346,10 +404,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         } else if popover.isShown {
             popover.performClose(nil)
         } else {
-            model.refreshIfOld()
-            NSApp.activate(ignoringOtherApps: true)
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
+            openPanel()
         }
     }
 
@@ -393,11 +448,9 @@ extension Risk {
 
 struct Panel: View {
     @ObservedObject var model: Model
-    @State private var settings = false
-
     var body: some View {
         Group {
-            if settings { SettingsView(model: model) { settings = false } } else { Overview(model: model) { settings = true } }
+            if model.showsSettings { SettingsView(model: model) { model.showsSettings = false } } else { Overview(model: model) { model.showsSettings = true } }
         }
         .frame(width: 300)
         .fixedSize(horizontal: false, vertical: true)
@@ -436,7 +489,7 @@ struct Overview: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 8) {
-                    ForEach(Key.allCases, id: \.self) { key in
+                    ForEach(model.keys, id: \.self) { key in
                         LimitColumn(key: key, limit: model.limits[key], loaded: !model.limits.isEmpty, now: context.date)
                     }
                 }
@@ -447,6 +500,7 @@ struct Overview: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14)
+                if !model.welcomed, !model.stale { tip }
                 footer(context.date)
             }
         }
@@ -458,7 +512,7 @@ struct Overview: View {
                 ProgressView().controlSize(.small)
                 Text(busy).foregroundStyle(.secondary)
             }
-        } else if let problem = model.problem {
+        } else if let problem = model.blocker {
             VStack(spacing: 10) {
                 Text(problem.text).foregroundStyle(.secondary)
                 Button(problem.button) { Task { await model.fix() } }.controlSize(.large).buttonStyle(.borderedProminent)
@@ -467,15 +521,33 @@ struct Overview: View {
             Text("Reading your limits…").foregroundStyle(.secondary)
         } else {
             let summary = verdict(model.limits, now: now)
-            Text(summary.text).fontWeight(.semibold).foregroundStyle(summary.risk.tint).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(spacing: 5) {
+                if summary.risk != .fine { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).accessibilityHidden(true) }
+                Text(summary.text).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            .foregroundStyle(summary.risk.tint)
         }
+    }
+
+    /// Shown until it's dismissed, the first time only.
+    private var tip: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("**Limits lives here, in your menu bar.** The line on each bar is how much time has passed. If the fill is below it, you're on pace.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Got it") { model.welcome() }
+            }
+            .padding(.vertical, 11)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 14)
     }
 
     private func footer(_ now: Date) -> some View {
         HStack(spacing: 0) {
             if let updated = model.updated {
-                Text("Lines show time passed · Updated \(when(updated, now: now))")
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(model.problem == .failed ? "Couldn't update · Last checked \(when(updated, now: now))" : "Updated \(when(updated, now: now))")
+                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             QuietButton(action: openSettings) { Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium)) }
@@ -495,15 +567,17 @@ struct LimitColumn: View {
     var loaded: Bool
     var now: Date
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var marks
+    @Environment(\.colorSchemeContrast) private var contrast
     private let height: CGFloat = 104
 
     var body: some View {
-        let rate = pace(key, limit, now: now), tint = risk(key, limit, now: now).tint
+        let rate = pace(key, limit, now: now), danger = risk(key, limit, now: now), tint = danger.tint
         VStack(spacing: 0) {
             Text(limit.map { "\($0.pct)%" } ?? "–")
                 .font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(tint)
             ZStack(alignment: .bottom) {
-                Rectangle().fill(Color.primary.opacity(0.1))
+                Rectangle().fill(Color.primary.opacity(contrast == .increased ? 0.3 : 0.1))
                 RoundedRectangle(cornerRadius: 7).fill(tint).frame(height: height * CGFloat(limit?.pct ?? 0) / 100)
             }
             .frame(width: 20, height: height)
@@ -518,7 +592,10 @@ struct LimitColumn: View {
             }
             .padding(.top, 8)
             .padding(.bottom, 10)
-            Text(key.name).fontWeight(.semibold)
+            HStack(spacing: 3) {
+                if marks, danger != .fine { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10)).foregroundStyle(tint) }
+                Text(key.name).fontWeight(.semibold)
+            }
             if loaded {
                 Text(limit.map { $0.at.map { "Resets\n\(when($0, now: now))" } ?? "\n" } ?? "Not reported\n")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -529,6 +606,7 @@ struct LimitColumn: View {
         .animation(still ? nil : .spring(duration: 0.5), value: limit)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(rate))
+        .help(spoken(rate))
     }
 
     private func spoken(_ pace: Pace?) -> String {
@@ -590,7 +668,7 @@ struct SettingsView: View {
                 Row(title: "Numbers") {
                     Picker("Numbers", selection: numbers) {
                         // Numbers alone can't be off.
-                        ForEach(Numbers.allCases.filter { $0 != .off || model.style != .number }, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(Numbers.allCases.filter { ($0 != .off || model.style != .number) && ($0 != .fable || model.keys.contains(.fable) || model.numbers == .fable) }, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.menu).fixedSize()
                 }
@@ -615,7 +693,11 @@ struct SettingsView: View {
                 }
             }
             if !model.note.isEmpty {
-                Text(model.note).foregroundStyle(Risk.hot.tint).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(model.note).foregroundStyle(Risk.hot.tint).fixedSize(horizontal: false, vertical: true)
+                    if let open = model.noteAction { Button("Open System Settings", action: open) }
+                }
+                .padding(.horizontal, 4)
             }
             HStack {
                 Spacer()
@@ -660,7 +742,7 @@ struct SettingsView: View {
 #if SNAPSHOT
 extension Model {
     /// Made-up numbers, for the pictures in the README and for checking the design.
-    static func sample(_ session: Int?, _ week: Int, _ fable: Int?, problem: Problem? = nil) -> Model {
+    static func sample(_ session: Int?, _ week: Int, _ fable: Int?, problem: Problem? = nil, welcomed: Bool = true) -> Model {
         let model = Model(), now = Date()
         func at(_ hours: Double) -> Date { Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + hours * 3600) / 3600).rounded() * 3600) }
         if let session { model.limits[.session] = Limit(pct: session, at: at(3)) }
@@ -668,7 +750,8 @@ extension Model {
         if let fable { model.limits[.fable] = Limit(pct: fable, at: at(70)) }
         model.updated = now
         model.problem = problem
-        if problem != nil { model.limits = [:]; model.updated = nil }
+        model.welcomed = welcomed
+        if problem == .signedOut { model.limits = [:]; model.updated = nil }
         return model
     }
 }

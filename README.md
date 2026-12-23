@@ -21,18 +21,28 @@ macOS 14 or later, Apple silicon and Intel
 
 1. Download **Limits.dmg** and open it.
 2. Drag **Limits** into **Applications**.
-3. Open Limits. It lives in your menu bar, with no Dock icon.
+3. Open Limits. It lives in your menu bar, with no Dock icon, and shows you where the first time.
 
 You need a paid Claude plan and [Claude Code](https://code.claude.com/docs/en/setup). If Claude Code isn't on your Mac, Limits offers to install it and helps you sign in.
 
 ## What it shows
 
-- **Three bars, always in the same order:** session, week and Fable.
+- **Three bars, always in the same order:** session, week and Fable. If your plan has no separate Fable limit, you'll see two.
 - **A line on each bar for time passed.** Fill below the line means you're fine.
 - **One sentence that sums it up,** such as "On track" or "At this pace, Fable runs out Thu 3 AM".
 - **Alerts, if you want them:** when you're on course to run out, when a limit is used up, and when it resets.
 
 The estimate assumes you'll carry on at your average rate so far, so a busy morning can look worse than it is.
+
+## If something's not right
+
+- **No icon in the menu bar:** it may be hidden behind the notch or by other icons. Quit a menu bar app you don't need. On macOS 26 or later, also check that Limits is allowed in **System Settings > Menu Bar**.
+- **"Couldn't update":** check your internet connection. Limits keeps the last numbers and tries again by itself.
+- **No alerts:** check that Limits is allowed in **System Settings > Notifications**.
+
+## Accessibility
+
+Limits works with VoiceOver and the keyboard, and follows your Mac's settings for Reduce Motion, Increase Contrast and Differentiate Without Color. Warnings are always written in words too.
 
 ## Privacy
 

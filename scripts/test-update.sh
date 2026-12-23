@@ -26,7 +26,7 @@ explain() { # what happened, when it goes wrong
   echo "Requests:"; cat "$WORK/requests"
   echo "Running:"; pgrep -fl Limits || true
   echo "Settings:"; defaults read io.github.declarenucleaire.limits || true
-echo "What the app said:"; cat "$WORK/said" || true
+  echo "What the app said:"; cat "$WORK/said" || true
 }
 version() { /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist"; }
 

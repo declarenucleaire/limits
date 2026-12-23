@@ -3,6 +3,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 #if !SNAPSHOT
 @main
@@ -70,6 +71,7 @@ final class Model: ObservableObject {
     var changed: () -> Void = {} // redraws the menu bar item
     private var timer: Timer?
     private var reading = false
+    private var shown = Reading(limits: [:], at: .distantPast) // what the widget last drew
     private var seen: [String: Seen] = {
         guard let data = UserDefaults.standard.data(forKey: "seen") else { return [:] }
         return (try? JSONDecoder().decode([String: Seen].self, from: data)) ?? [:]
@@ -115,11 +117,21 @@ final class Model: ObservableObject {
             limits = found
             updated = Date()
             problem = nil
+            shareWithWidget()
             await sendAlerts()
             return
         }
         let account = await ClaudeCode.run(claude, ["auth", "status"], timeout: 20)
         problem = isSignedOut(account.output) ? .signedOut : .failed
+    }
+
+    /// Saves the numbers for the desktop widget. macOS limits how often a widget redraws, so only when there is something new.
+    private func shareWithWidget() {
+        guard let updated, Reading(limits: limits, at: updated).save() else { return }
+        if limits != shown.limits || updated.timeIntervalSince(shown.at) > 1500 {
+            shown = Reading(limits: limits, at: updated)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     /// Looks again after the chosen interval, or just after the next reset if that is sooner.
@@ -160,7 +172,7 @@ final class Model: ObservableObject {
     // MARK: Updates
 
     #if SNAPSHOT
-    static let version = "1.0.4"
+    static let version = "1.0.5"
     #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     #endif
@@ -361,6 +373,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return false
     }
 
+    /// A click on the desktop widget.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.openPanel() } // if it just started, once the icon is there
+    }
+
     private func openPanel() {
         guard let button = item?.button, !popover.isShown else { return }
         model.showsSettings = false
@@ -421,27 +438,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 }
 
 // MARK: - Panel
-
-extension Color {
-    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
-        func color(_ hex: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
-        return Color(nsColor: NSColor(name: nil) { look in
-            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light)
-        })
-    }
-}
-
-extension Risk {
-    var tint: Color {
-        switch self {
-        case .fine: return .primary
-        case .warm: return .pair(0xA86200, 0xFFB340)
-        case .hot: return .pair(0xCF3310, 0xFF6A48)
-        }
-    }
-}
 
 struct Panel: View {
     @ObservedObject var model: Model
@@ -568,28 +564,13 @@ struct LimitColumn: View {
     var now: Date
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.accessibilityDifferentiateWithoutColor) private var marks
-    @Environment(\.colorSchemeContrast) private var contrast
-    private let height: CGFloat = 104
 
     var body: some View {
         let rate = pace(key, limit, now: now), danger = risk(key, limit, now: now), tint = danger.tint
         VStack(spacing: 0) {
             Text(limit.map { "\($0.pct)%" } ?? "–")
                 .font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(tint)
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(Color.primary.opacity(contrast == .increased ? 0.3 : 0.1))
-                RoundedRectangle(cornerRadius: 7).fill(tint).frame(height: height * CGFloat(limit?.pct ?? 0) / 100)
-            }
-            .frame(width: 20, height: height)
-            .clipShape(RoundedRectangle(cornerRadius: 7))
-            .overlay(alignment: .bottom) {
-                if let rate { // how much of the window has passed
-                    Capsule().fill(Color.primary).frame(width: 30, height: 2)
-                        .padding(1.5)
-                        .background(Color(nsColor: .windowBackgroundColor), in: Capsule())
-                        .offset(y: 2.5 - height * CGFloat(rate.passed))
-                }
-            }
+            Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: tint)
             .padding(.top, 8)
             .padding(.bottom, 10)
             HStack(spacing: 3) {

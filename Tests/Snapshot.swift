@@ -14,18 +14,31 @@ enum Snapshot {
             let states: [(String, Model)] = [
                 ("on-track", .sample(24, 41, 38)), ("running-out", .sample(35, 41, 82)), ("used-up", .sample(100, 41, 60)),
                 ("missing-row", .sample(nil, 6, 10)), ("sign-in", .sample(0, 0, 0, problem: .signedOut)),
-                ("welcome", .sample(24, 41, 38, welcomed: false)), ("update", .sample(24, 41, 38, update: .available("1.0.5"))), ("downloading", .sample(24, 41, 38, update: .downloading(0.4))), ("update-failed", .sample(24, 41, 38, update: .installFailed)),
+                ("welcome", .sample(24, 41, 38, welcomed: false)), ("update", .sample(24, 41, 38, update: .available("1.0.6"))), ("downloading", .sample(24, 41, 38, update: .downloading(0.4))), ("update-failed", .sample(24, 41, 38, update: .installFailed)),
                 ("no-fable", .sample(24, 41, nil)), ("offline", .sample(24, 41, 38, problem: .failed)),
             ]
             for (state, model) in states {
                 try save(Overview(model: model) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "\(state)-\(name)")
             }
             try save(SettingsView(model: .sample(24, 41, 38)) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "settings-\(name)")
-            for (state, name2) in [(UpdateState.current, "current"), (.available("1.0.5"), "available"), (.checkFailed, "failed")] {
+            for (state, name2) in [(UpdateState.current, "current"), (.available("1.0.6"), "available"), (.checkFailed, "failed")] {
                 try save(SettingsView(model: .sample(24, 41, 38, update: state)) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "settings-\(name2)-\(name)")
+            }
+            for (state, reading) in readings {
+                for wide in [false, true] {
+                    let view = WidgetView(entry: Entry(date: Date(), reading: reading), wide: wide).padding(16).frame(width: wide ? 364 : 170, height: 170)
+                    try save(view, look, folder, "widget-\(state)-\(wide ? "medium" : "small")-\(name)")
+                }
             }
             try save(Icons(), look, folder, "icons-\(name)")
         }
+    }
+
+    @MainActor static var readings: [(String, Reading?)] {
+        [("on-track", (24, 41, 38, 0.0)), ("running-out", (35, 41, 82, 0)), ("used-up", (24, 100, 60, 0)), ("no-fable", (24, 41, nil, 0)), ("old", (24, 41, 38, -2.0))]
+            .map { (name: String, n: (Int, Int, Int?, Double)) in
+                (name, Reading(limits: Model.sample(n.0, n.1, n.2).limits, at: Date().addingTimeInterval(n.3 * 3600)))
+            } + [("empty", nil)]
     }
 
     @MainActor static func save(_ view: some View, _ look: NSAppearance.Name, _ folder: URL, _ name: String) throws {

@@ -34,6 +34,12 @@ You need a paid Claude plan and [Claude Code](https://code.claude.com/docs/en/se
 
 The estimate assumes you'll carry on at your average rate so far, so a busy morning can look worse than it is.
 
+## On your desktop
+
+Right-click the desktop, choose **Edit Widgets**, and drag **Limits** out. The small widget shows the bars, and the medium one adds the reset times and the summary. Click it to open the panel.
+
+The numbers come from the app, so keep Limits running. If it hasn't been able to check for an hour, the widget fades and says how old its numbers are.
+
 ## Update
 
 When a new version is out, a button appears in the panel. Click it, and Limits updates itself and restarts. To look for one yourself, click **Check for updates** in settings.
@@ -54,7 +60,7 @@ Every bar and control has a VoiceOver description, and warnings are always writt
 
 ## Privacy
 
-Limits asks Claude Code for your usage every few minutes, which uses none of your limits. It never reads or stores your login, and sends your usage nowhere.
+Limits asks Claude Code for your usage every few minutes, which uses none of your limits. It never reads or stores your login, and sends your usage nowhere. The last numbers are kept in a small file on your Mac for the desktop widget.
 
 Once a day it asks GitHub whether there is a new version. That sends nothing about you or your usage, and you can turn it off in settings.
 
@@ -78,6 +84,8 @@ bash build.sh
 | `Sources/ClaudeCode.swift` | Finds Claude Code and runs it |
 | `Sources/App.swift` | Menu bar icon, panel and settings |
 | `Sources/Updater.swift` | Shows updates in the panel. [Sparkle](https://sparkle-project.org) downloads, verifies and installs them |
+| `Sources/Look.swift` | The colors and bar that the panel and widget share |
+| `Widget/` | The desktop widget |
 | `Tests/` | Logic checks, and the code that draws the screenshots |
 | `scripts/` | Makes the app bundle, the download and the screenshots |
 | `CHANGELOG.md` | What changed in each version |

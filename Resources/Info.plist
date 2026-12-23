@@ -12,6 +12,7 @@
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 <key>LSUIElement</key><true/>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>io.github.declarenucleaire.limits</string><key>CFBundleURLSchemes</key><array><string>limits</string></array></dict></array>
 <key>SUFeedURL</key><string>@FEED@</string>
 <key>SUPublicEDKey</key><string>@UPDATE_PUBLIC_KEY@</string>
 <key>SUEnableAutomaticChecks</key><true/>

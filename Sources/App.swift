@@ -175,7 +175,7 @@ final class Model: ObservableObject {
     // MARK: Updates
 
     #if SNAPSHOT
-    static let version = "1.0.5"
+    static let version = "1.0.6"
     #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     #endif
@@ -433,6 +433,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         popover.positioningRect = button.bounds
     }
 
+    /// Now and then the panel stays where it was, so this looks at where it ended up. At the edge of the screen it can't be centered.
+    private func center() {
+        follow()
+        guard popover.isShown, let icon = item?.button?.window?.frame, let panel = popover.contentViewController?.view.window,
+              let screen = panel.screen?.visibleFrame else { return }
+        let x = icon.midX - panel.frame.width / 2
+        if abs(panel.frame.minX - x) > 1, x > screen.minX + 20, x + panel.frame.width < screen.maxX - 20 {
+            panel.setFrameOrigin(NSPoint(x: x, y: panel.frame.minY))
+        }
+    }
+
     /// Opening Limits again from Applications shows the panel.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         openPanel()
@@ -470,6 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         button.toolTip = summary
         button.setAccessibilityLabel(summary)
         DispatchQueue.main.async { [weak self] in self?.follow() } // once the icon has its new width
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.center() }
     }
 
     @objc private func pressed() {

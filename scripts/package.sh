@@ -14,7 +14,11 @@ notarize() { # Apple's check, then attach its approval so it also works offline
   [ -n "$SIGN" ] && [ -n "${NOTARY_KEY_FILE:-}" ] || return 0
   local upload="$1"
   if [ -d "$1" ]; then upload="$WORK/upload.zip"; ditto -c -k --keepParent "$1" "$upload"; fi
-  xcrun notarytool submit "$upload" --key "$NOTARY_KEY_FILE" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m
+  for try in 1 2 3; do # the connection to Apple can drop. If Apple turns the app down, stapling stops this instead
+    xcrun notarytool submit "$upload" --key "$NOTARY_KEY_FILE" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m && break
+    [ $try = 3 ] && exit 1
+    sleep 20
+  done
   xcrun stapler staple "$1"
 }
 

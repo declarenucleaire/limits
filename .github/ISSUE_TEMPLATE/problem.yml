@@ -17,7 +17,7 @@ body:
     attributes:
       label: Limits version
       description: At the bottom of the settings in the panel
-      placeholder: 1.0.4
+      placeholder: 1.0.5
     validations:
       required: true
   - type: input

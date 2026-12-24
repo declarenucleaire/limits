@@ -175,7 +175,7 @@ final class Model: ObservableObject {
     // MARK: Updates
 
     #if SNAPSHOT
-    static let version = "1.0.5"
+    static let version = "1.0.6"
     #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     #endif
@@ -430,9 +430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// The icon changes width with its style and numbers, and the panel's arrow keeps pointing at its middle.
     @objc private func follow() {
         guard popover.isShown, let button = item?.button else { return }
-        #if !STUCK
         popover.positioningRect = button.bounds
-        #endif
     }
 
     /// Now and then the panel stays where it was, so this looks at where it ended up. At the edge of the screen it can't be centered.
@@ -483,9 +481,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         button.toolTip = summary
         button.setAccessibilityLabel(summary)
         DispatchQueue.main.async { [weak self] in self?.follow() } // once the icon has its new width
-        #if !NOCHECK
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.center() }
-        #endif
     }
 
     @objc private func pressed() {

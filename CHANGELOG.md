@@ -2,6 +2,10 @@
 
 Each release takes its notes from the matching section here.
 
+## 1.0.6
+
+- The panel now reliably stays centered under the icon. In 1.0.5 it could still be off to one side now and then
+
 ## 1.0.5
 
 - Desktop widgets: bars, circles, or only the limit to watch. Right-click the desktop, choose Edit Widgets, and look for Limits

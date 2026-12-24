@@ -41,7 +41,7 @@ Right-click the desktop, choose **Edit Widgets**, search for **Limits**, and dra
 
 - **Bars:** the same bars as the panel. The medium size adds the reset times and the summary.
 - **Circles:** a circle for each limit, with when it resets or runs out.
-- **Closest to its limit:** only the one to watch.
+- **One to watch:** only the limit that will run out first, or the fullest one if you're on track.
 
 Click a widget to open the panel.
 

@@ -57,10 +57,9 @@ struct Bar: View {
     }
 }
 
-/// The same as a ring, starting at the top, with a tick for the time.
+/// How much is used, as a ring that starts at the top.
 struct Ring<Label: View>: View {
     var pct: Int
-    var passed: Double?
     var tint: Color
     var size: CGFloat
     var line: CGFloat
@@ -68,28 +67,19 @@ struct Ring<Label: View>: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let gap = passed == nil ? 0 : 2.5 / (.pi * (size - line)) // the share of the circle left clear on each side of the tick
         ZStack {
             Circle().inset(by: line / 2).stroke(Color.primary.opacity(contrast == .increased ? 0.3 : 0.1), lineWidth: line)
             if pct > 0 {
                 Circle().inset(by: line / 2).trim(from: 0, to: CGFloat(pct) / 100)
                     .stroke(tint, style: StrokeStyle(lineWidth: line, lineCap: pct < 100 ? .round : .butt)).rotationEffect(.degrees(-90))
             }
-        }
-        .mask {
-            Circle().inset(by: line / 2).trim(from: gap, to: 1 - gap).stroke(lineWidth: line + 4).rotationEffect(.degrees(360 * (passed ?? 0) - 90))
-        }
-        .overlay {
-            if let passed {
-                Capsule().fill(Color.primary).frame(width: 2, height: line * 1.5).offset(y: (line - size) / 2).rotationEffect(.degrees(360 * passed))
-            }
+            label()
         }
         .frame(width: size, height: size)
-        .overlay { label() }
     }
 }
 
-/// The same lying down, as wide as there is room for.
+/// A bar lying down, as wide as there is room for.
 struct Meter: View {
     var pct: Int
     var passed: Double?

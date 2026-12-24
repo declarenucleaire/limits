@@ -36,8 +36,8 @@ struct CirclesWidget: Widget {
 struct ClosestWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Closest", provider: Provider()) { WidgetBody(entry: $0, layout: .closest) }
-            .configurationDisplayName("Closest to its limit")
-            .description("Only the limit to watch, nice and big.")
+            .configurationDisplayName("One to watch")
+            .description("Only the limit that will run out first, nice and big.")
             .supportedFamilies([.systemSmall])
     }
 }
@@ -201,15 +201,15 @@ struct WidgetCircle: View {
 
     var body: some View {
         let rate = old ? nil : pace(key, limit, now: now), danger = old ? .fine : risk(key, limit, now: now)
-        let size: CGFloat = wide ? (old ? 74 : 86) : (old ? 32 : 38)
-        let ring = Ring(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint, size: size, line: wide ? 8 : 4) {
+        let size: CGFloat = wide ? (old ? 74 : 86) : (old ? 32 : 37)
+        let ring = Ring(pct: limit?.pct ?? 0, tint: danger.tint, size: size, line: wide ? 8 : 4) {
             Text(limit.map { wide ? "\($0.pct)%" : "\($0.pct)" } ?? "–")
                 .font(.system(size: wide ? 20 : 13, weight: .semibold)).monospacedDigit()
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, wide ? 11 : 6)
         }
         let detail = Text(old ? limit?.at.map { "Resets \(when($0, now: now))" } ?? "" : next(key, limit, now: now))
-            .font(.system(size: 11)).foregroundStyle(rate?.runsOut == nil ? Color.secondary : danger.tint)
+            .font(.system(size: wide ? 11 : 10.5)).foregroundStyle(rate?.runsOut == nil ? Color.secondary : danger.tint)
         Group {
             if wide {
                 VStack(spacing: 0) {
@@ -219,7 +219,7 @@ struct WidgetCircle: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                HStack(spacing: 9) {
+                HStack(spacing: 8) {
                     ring
                     VStack(alignment: .leading, spacing: 1) {
                         Name(key: key, danger: danger, size: 12)

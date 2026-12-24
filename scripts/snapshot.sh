@@ -6,5 +6,5 @@ cd "$(dirname "$0")/.."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 xcrun --sdk macosx swiftc -swift-version 5 -parse-as-library -module-name Limits -D SNAPSHOT \
-  -target "$(uname -m)-apple-macos14.0" Sources/Core.swift Sources/ClaudeCode.swift Sources/App.swift Tests/Snapshot.swift -o "$WORK/snapshot"
+  -target "$(uname -m)-apple-macos14.0" Sources/Core.swift Sources/ClaudeCode.swift Sources/Look.swift Sources/App.swift Widget/Widget.swift Tests/Snapshot.swift -o "$WORK/snapshot"
 TZ=America/Los_Angeles "$WORK/snapshot" "$OUT" # afternoon in the pictures, whatever time the build machine keeps

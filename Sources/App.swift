@@ -3,6 +3,7 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 import UserNotifications
+import WidgetKit
 
 #if !SNAPSHOT
 @main
@@ -19,7 +20,10 @@ enum Main {
 
 // MARK: - State
 
-enum Style: String, CaseIterable { case bars = "Bars", battery = "Battery", number = "Number" }
+enum Style: String, CaseIterable {
+    case bars = "Bars", battery = "Battery", circles = "Circles", number = "Number"
+    var isNumbers: Bool { self == .circles || self == .number } // the numbers are the icon, so they can't be off
+}
 
 enum Numbers: String, CaseIterable {
     case off = "Off", all = "All three", top = "Closest to its limit", session = "Session", week = "Week", fable = "Fable"
@@ -70,6 +74,7 @@ final class Model: ObservableObject {
     var changed: () -> Void = {} // redraws the menu bar item
     private var timer: Timer?
     private var reading = false
+    private var shown = Reading(limits: [:], at: .distantPast) // what the widget last drew
     private var seen: [String: Seen] = {
         guard let data = UserDefaults.standard.data(forKey: "seen") else { return [:] }
         return (try? JSONDecoder().decode([String: Seen].self, from: data)) ?? [:]
@@ -115,11 +120,21 @@ final class Model: ObservableObject {
             limits = found
             updated = Date()
             problem = nil
+            shareWithWidget()
             await sendAlerts()
             return
         }
         let account = await ClaudeCode.run(claude, ["auth", "status"], timeout: 20)
         problem = isSignedOut(account.output) ? .signedOut : .failed
+    }
+
+    /// Saves the numbers for the desktop widget. macOS limits how often a widget redraws, so only when there is something new.
+    private func shareWithWidget() {
+        guard let updated, Reading(limits: limits, at: updated).save() else { return }
+        if limits != shown.limits || updated.timeIntervalSince(shown.at) > 1500 {
+            shown = Reading(limits: limits, at: updated)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     /// Looks again after the chosen interval, or just after the next reset if that is sooner.
@@ -160,7 +175,7 @@ final class Model: ObservableObject {
     // MARK: Updates
 
     #if SNAPSHOT
-    static let version = "1.0.4"
+    static let version = "1.0.5"
     #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     #endif
@@ -253,6 +268,17 @@ final class Model: ObservableObject {
 
     // MARK: Words
 
+    /// The limits to show a number for: all of them, or the one chosen in settings.
+    var numbered: [Key] {
+        switch numbers {
+        case .off, .all: return keys
+        case .top: return keys.max { (limits[$0]?.pct ?? -1) < (limits[$1]?.pct ?? -1) }.map { [$0] } ?? []
+        case .session: return [.session]
+        case .week: return [.week]
+        case .fable: return [.fable]
+        }
+    }
+
     /// The text beside the icon: all three in bar order, or the one chosen in settings.
     var digits: String {
         switch numbers {
@@ -269,6 +295,7 @@ final class Model: ObservableObject {
 
 @MainActor
 func menuIcon(_ style: Style, _ model: Model) -> NSImage {
+    if style == .circles { return circles(model) }
     let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
     let values = model.keys.map { key -> (pct: CGFloat, ink: NSColor) in
         let limit = model.limits[key]
@@ -310,6 +337,45 @@ func menuIcon(_ style: Style, _ model: Model) -> NSImage {
         return true
     }
     image.isTemplate = !color
+    return image
+}
+
+/// A ring for each limit with its number inside, side by side.
+@MainActor
+private func circles(_ model: Model) -> NSImage {
+    let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
+    let ink = color ? NSColor.labelColor : NSColor.black.withAlphaComponent(faint)
+    let track = color ? NSColor.gray.withAlphaComponent(0.45) : NSColor.black.withAlphaComponent(0.25 * faint)
+    let values = model.numbered.map { key -> (pct: Int?, ink: NSColor) in
+        let hue: NSColor = [.systemBlue, .systemOrange, .systemRed][risk(key, model.limits[key], now: Date()).rawValue]
+        return (model.limits[key]?.pct, color ? hue : ink)
+    }
+    let size: CGFloat = 20, gap: CGFloat = 4, line: CGFloat = 2
+    let image = NSImage(size: NSSize(width: CGFloat(values.count) * (size + gap) - gap, height: size), flipped: false) { _ in
+        for (i, value) in values.enumerated() {
+            let center = NSPoint(x: CGFloat(i) * (size + gap) + size / 2, y: size / 2), radius = (size - line) / 2
+            let ring = NSBezierPath()
+            ring.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360)
+            ring.lineWidth = line
+            track.setStroke()
+            ring.stroke()
+            if let pct = value.pct, pct > 0 {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: 90 - 3.6 * CGFloat(pct), clockwise: true)
+                arc.lineWidth = line
+                arc.lineCapStyle = pct < 100 ? .round : .butt
+                value.ink.setStroke()
+                arc.stroke()
+            }
+            let full = value.pct == 100
+            let font = NSFont.systemFont(ofSize: full ? 7 : 9.5, weight: .bold)
+            let text = NSAttributedString(string: value.pct.map { "\($0)" } ?? "–", attributes: [.font: font, .foregroundColor: ink, .kern: full ? -0.3 : -0.2])
+            text.draw(at: NSPoint(x: center.x - text.size().width / 2 + 0.1, y: center.y - font.capHeight / 2 + font.descender)) // centered on the digits
+        }
+        return true
+    }
+    image.isTemplate = !color
+    image.cacheMode = .never // the number's color follows the menu bar, which can turn light or dark
     return image
 }
 
@@ -361,6 +427,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         return false
     }
 
+    /// A click on the desktop widget.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.openPanel() } // if it just started, once the icon is there
+    }
+
     private func openPanel() {
         guard let button = item?.button, !popover.isShown else { return }
         model.showsSettings = false
@@ -374,7 +445,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func draw() {
         guard let button = item?.button else { return }
-        let text = model.style == .number || model.numbers != .off
+        let text = model.style == .number || (model.numbers != .off && model.style != .circles)
         // For people who can't go by color, a mark beside the icon when a limit is in trouble.
         let marked = NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor && !model.stale
             && verdict(model.limits, now: Date()).risk != .fine
@@ -421,27 +492,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 }
 
 // MARK: - Panel
-
-extension Color {
-    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
-        func color(_ hex: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
-        return Color(nsColor: NSColor(name: nil) { look in
-            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light)
-        })
-    }
-}
-
-extension Risk {
-    var tint: Color {
-        switch self {
-        case .fine: return .primary
-        case .warm: return .pair(0xA86200, 0xFFB340)
-        case .hot: return .pair(0xCF3310, 0xFF6A48)
-        }
-    }
-}
 
 struct Panel: View {
     @ObservedObject var model: Model
@@ -568,28 +618,13 @@ struct LimitColumn: View {
     var now: Date
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.accessibilityDifferentiateWithoutColor) private var marks
-    @Environment(\.colorSchemeContrast) private var contrast
-    private let height: CGFloat = 104
 
     var body: some View {
         let rate = pace(key, limit, now: now), danger = risk(key, limit, now: now), tint = danger.tint
         VStack(spacing: 0) {
             Text(limit.map { "\($0.pct)%" } ?? "–")
                 .font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(tint)
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(Color.primary.opacity(contrast == .increased ? 0.3 : 0.1))
-                RoundedRectangle(cornerRadius: 7).fill(tint).frame(height: height * CGFloat(limit?.pct ?? 0) / 100)
-            }
-            .frame(width: 20, height: height)
-            .clipShape(RoundedRectangle(cornerRadius: 7))
-            .overlay(alignment: .bottom) {
-                if let rate { // how much of the window has passed
-                    Capsule().fill(Color.primary).frame(width: 30, height: 2)
-                        .padding(1.5)
-                        .background(Color(nsColor: .windowBackgroundColor), in: Capsule())
-                        .offset(y: 2.5 - height * CGFloat(rate.passed))
-                }
-            }
+            Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: tint)
             .padding(.top, 8)
             .padding(.bottom, 10)
             HStack(spacing: 3) {
@@ -725,14 +760,18 @@ struct SettingsView: View {
             .padding(.bottom, -8)
 
             Card {
-                HStack(spacing: 8) { ForEach(Style.allCases, id: \.self) { choice($0) } }.padding(.vertical, 12)
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow { choice(.bars); choice(.battery) }
+                    GridRow { choice(.circles); choice(.number) }
+                }
+                .padding(.vertical, 12)
                 Row(title: "Color") { Toggle("Color", isOn: $model.color).toggleStyle(.switch).controlSize(.small) }
                     .disabled(model.style == .number)
                 Divider()
                 Row(title: "Numbers") {
                     Picker("Numbers", selection: numbers) {
-                        // Numbers alone can't be off.
-                        ForEach(Numbers.allCases.filter { ($0 != .off || model.style != .number) && ($0 != .fable || model.keys.contains(.fable) || model.numbers == .fable) }, id: \.self) { Text($0.rawValue).tag($0) }
+                        // When the numbers are the icon, they can't be off.
+                        ForEach(Numbers.allCases.filter { ($0 != .off || !model.style.isNumbers) && ($0 != .fable || model.keys.contains(.fable) || model.numbers == .fable) }, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.menu).fixedSize()
                 }
@@ -791,7 +830,7 @@ struct SettingsView: View {
     }
 
     private var numbers: Binding<Numbers> {
-        Binding(get: { model.style == .number && model.numbers == .off ? .all : model.numbers }, set: { model.numbers = $0 })
+        Binding(get: { model.style.isNumbers && model.numbers == .off ? .all : model.numbers }, set: { model.numbers = $0 })
     }
 
     private func choice(_ style: Style) -> some View {

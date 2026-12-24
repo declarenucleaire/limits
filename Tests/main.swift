@@ -24,6 +24,10 @@ for (p,a) in [(20,0.0),(35,0),(60,0),(100,0),(100,0),(4,5),(5,5)] { let at=y[.se
 eq("alerts",log,["At this pace, Session runs out 9:45 PM. It resets 11:30 PM.","Session is used up until 11:30 PM.","Session has reset. You're at 4%."])
 eq("newer", isNewer("1.10.0", than: "1.9.2"), true); eq("same", isNewer("1.0.0", than: "1.0.0"), false); eq("older", isNewer("1.0.0", than: "1.0.1"), false)
 eq("odd version", isNewer("banana", than: "1.0.0"), false); eq("no version yet", isNewer("", than: "1.0.0"), false)
+let shared = Reading(limits: y, at: now), place = FileManager.default.temporaryDirectory.appendingPathComponent("limits-\(UUID().uuidString)/reading.json")
+eq("nothing shared yet", Reading.load(from: place), nil); eq("shares", shared.save(to: place), true); eq("reads it back", Reading.load(from: place), shared)
+eq("recent", shared.isOld(now.addingTimeInterval(1800)), false); eq("not read for an hour", shared.isOld(now.addingTimeInterval(3700)), true)
+eq("reset since", Reading(limits: y, at: y[.session]!.at!).isOld(y[.session]!.at!.addingTimeInterval(600)), true)
 func timed(_ script: String, _ timeout: Double) async -> (output: String, code: Int32, seconds: Double) {
     let start = Date(), result = await ClaudeCode.run("/bin/sh", ["-c", script], timeout: timeout)
     return (result.output, result.code, Date().timeIntervalSince(start))

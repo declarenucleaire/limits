@@ -7,12 +7,41 @@ enum Key: String, CaseIterable, Codable {
     var length: TimeInterval { self == .session ? 5 * 3600 : 7 * 86400 }
 }
 
-struct Limit: Equatable {
+struct Limit: Equatable, Codable {
     var pct: Int
     var at: Date?
 }
 
 typealias Limits = [Key: Limit]
+
+// MARK: - Sharing with the desktop widget
+
+/// The last numbers and when they were read. The app saves them and the widget, a separate program, reads them.
+struct Reading: Codable, Equatable {
+    var limits: Limits
+    var at: Date
+
+    /// Written out in full, since inside the widget "home" means the widget's own folder. Widget.entitlements lets it read this one.
+    static let file = URL(fileURLWithPath: String(cString: getpwuid(getuid()).pointee.pw_dir))
+        .appendingPathComponent("Library/Application Support/Limits/reading.json")
+
+    static func load(from file: URL = file) -> Reading? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Reading.self, from: $0) }
+    }
+
+    func save(to file: URL = file) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(self).write(to: file, options: .atomic)
+            return true
+        } catch { return false }
+    }
+
+    /// Too old to go by: Limits hasn't read for an hour, or a limit has reset since.
+    func isOld(_ now: Date) -> Bool {
+        now.timeIntervalSince(at) > 3600 || limits.values.contains { $0.at.map { now.timeIntervalSince($0) > 300 } ?? false }
+    }
+}
 
 // MARK: - Reading the report
 

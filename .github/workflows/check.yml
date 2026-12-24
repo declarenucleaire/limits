@@ -16,16 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          for kind in OLD NEW; do
-            ARCHS=x86_64 SWIFT_FLAGS="-D PANEL_TEST -D $kind" bash scripts/bundle.sh /tmp/$kind/Limits.app >/dev/null
+          for kind in STUCK-NOCHECK STUCK NEW; do
+            ARCHS=x86_64 SWIFT_FLAGS="-D PANEL_TEST -D ${kind/-/ -D }" bash scripts/bundle.sh /tmp/$kind/Limits.app >/dev/null
             bash scripts/sign.sh /tmp/$kind/Limits.app 2>/dev/null
           done
-          for i in $(seq 12); do
-            [ $i = 7 ] && { for c in $(seq 8); do yes >/dev/null & done; }
-            for kind in OLD NEW; do
+          for i in $(seq 6); do
+            [ $i = 4 ] && { for c in $(seq 8); do yes >/dev/null & done; }
+            for kind in STUCK-NOCHECK STUCK NEW; do
               rm -f /tmp/said; open -n -W --stderr /tmp/said /tmp/$kind/Limits.app || true
               echo "TRY $i $kind: $(grep PANEL /tmp/said | grep -oE 'off by -?[0-9]+' | grep -oE -- '-?[0-9]+' | tr '\n' ' ')"
-              if [ $kind = OLD ]; then grep 'first window' /tmp/said | sed -n 2p; fi
             done
           done
           killall yes || true

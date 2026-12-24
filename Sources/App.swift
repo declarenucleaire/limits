@@ -404,12 +404,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         popover.contentViewController = host
         popover.behavior = .transient
         for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
-            #if OLD
             NotificationCenter.default.addObserver(self, selector: #selector(follow), name: name, object: item.button?.window)
-            firstWindow = item.button?.window
-            #else
-            NotificationCenter.default.addObserver(self, selector: #selector(windowChanged), name: name, object: nil)
-            #endif
         }
 
         UNUserNotificationCenter.current().delegate = self
@@ -435,19 +430,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// The icon changes width with its style and numbers, and the panel's arrow keeps pointing at its middle.
     @objc private func follow() {
         guard popover.isShown, let button = item?.button else { return }
-        #if !OLD
-        if popover.positioningRect == button.bounds { popover.positioningRect = button.bounds.insetBy(dx: 1, dy: 0) } // or it wouldn't look again
-        #endif
+        #if !STUCK
         popover.positioningRect = button.bounds
+        #endif
     }
 
-    /// macOS can give the icon another window after launch, so this asks each time which one it is in.
-    @objc private func windowChanged(_ change: Notification) {
-        if let window = item?.button?.window, change.object as? NSWindow === window { follow() }
+    /// Now and then the panel stays where it was, so this looks at where it ended up. At the edge of the screen it can't be centered.
+    private func center() {
+        follow()
+        guard popover.isShown, let icon = item?.button?.window?.frame, let panel = popover.contentViewController?.view.window,
+              let screen = panel.screen?.visibleFrame else { return }
+        let x = icon.midX - panel.frame.width / 2
+        if abs(panel.frame.minX - x) > 1, x > screen.minX + 20, x + panel.frame.width < screen.maxX - 20 {
+            panel.setFrameOrigin(NSPoint(x: x, y: panel.frame.minY))
+        }
     }
-    #if OLD
-    weak var firstWindow: NSWindow?
-    #endif
 
     /// Opening Limits again from Applications shows the panel.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -486,6 +483,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         button.toolTip = summary
         button.setAccessibilityLabel(summary)
         DispatchQueue.main.async { [weak self] in self?.follow() } // once the icon has its new width
+        #if !NOCHECK
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.center() }
+        #endif
     }
 
     @objc private func pressed() {
@@ -532,9 +532,6 @@ extension AppDelegate {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 guard let icon = item?.button?.window?.frame, let panel = popover.contentViewController?.view.window?.frame else { continue }
                 FileHandle.standardError.write(Data("PANEL \(style.rawValue) icon \(Int(icon.width)) wide, off by \(Int((panel.midX - icon.midX).rounded()))\n".utf8))
-                #if OLD
-                FileHandle.standardError.write(Data("  first window \(firstWindow.map { "\($0.windowNumber)" } ?? "gone"), now \(item?.button?.window?.windowNumber ?? -1), rect \(popover.positioningRect.width), bounds \(item?.button?.bounds.width ?? -1)\n".utf8))
-                #endif
             }
             NSApp.terminate(nil)
         }

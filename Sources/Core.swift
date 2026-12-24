@@ -133,6 +133,20 @@ func verdict(_ limits: Limits, now: Date) -> (text: String, risk: Risk) {
     return ("On track", .fine)
 }
 
+/// The limit to watch: the one most in trouble, and among equals the fullest.
+func closest(_ limits: Limits, now: Date) -> Key? {
+    Key.allCases.filter { limits[$0] != nil }.max { a, b in
+        let first = (risk(a, limits[a], now: now).rawValue, limits[a]?.pct ?? 0), second = (risk(b, limits[b], now: now).rawValue, limits[b]?.pct ?? 0)
+        return first < second
+    }
+}
+
+/// What happens next to one limit: "Runs out Thu 1 PM" at this pace, or "Resets Sat 2 PM".
+func next(_ key: Key, _ limit: Limit?, now: Date) -> String {
+    if let out = pace(key, limit, now: now)?.runsOut { return "Runs out \(when(out, now: now))" }
+    return limit?.at.map { "Resets \(when($0, now: now))" } ?? ""
+}
+
 // MARK: - Alerts
 
 /// The previous reading of a limit, and how far its alerts got: 0 none, 1 on course to run out, 2 used up.

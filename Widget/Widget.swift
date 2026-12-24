@@ -1,20 +1,44 @@
-// The desktop widget. It draws what the app last saved, and never asks for anything itself.
+// The desktop widgets. They draw what the app last saved, and never ask for anything themselves.
 import SwiftUI
 import WidgetKit
 
 #if !SNAPSHOT
 @main
 #endif
-struct LimitsWidget: Widget {
+struct LimitsWidgets: WidgetBundle {
+    var body: some Widget {
+        BarsWidget()
+        CirclesWidget()
+        ClosestWidget()
+    }
+}
+
+enum Layout { case bars, circles, closest }
+
+struct BarsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Limits", provider: Provider()) { entry in
-            WidgetBody(entry: entry)
-                .containerBackground(.background, for: .widget)
-                .widgetURL(URL(string: "limits://open"))
-        }
-        .configurationDisplayName("Limits")
-        .description("Your Claude limits, and whether you'll run out before they reset.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        StaticConfiguration(kind: "Limits", provider: Provider()) { WidgetBody(entry: $0, layout: .bars) }
+            .configurationDisplayName("Bars")
+            .description("Each limit, with a line for how much of its time has passed.")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct CirclesWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Circles", provider: Provider()) { WidgetBody(entry: $0, layout: .circles) }
+            .configurationDisplayName("Circles")
+            .description("Each limit as a circle, with when it resets or runs out.")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct ClosestWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Closest", provider: Provider()) { WidgetBody(entry: $0, layout: .closest) }
+            .configurationDisplayName("Closest to its limit")
+            .description("Only the limit to watch, nice and big.")
+            .supportedFamilies([.systemSmall])
     }
 }
 
@@ -49,18 +73,32 @@ struct Provider: TimelineProvider {
 
 struct WidgetBody: View {
     var entry: Entry
+    var layout: Layout
     @Environment(\.widgetFamily) private var family
-    var body: some View { WidgetView(entry: entry, wide: family == .systemMedium) }
+
+    var body: some View {
+        WidgetView(entry: entry, layout: layout, wide: family == .systemMedium)
+            .containerBackground(.background, for: .widget)
+            .widgetURL(URL(string: "limits://open"))
+    }
 }
 
 struct WidgetView: View {
     var entry: Entry
+    var layout = Layout.bars
     var wide: Bool
 
     var body: some View {
         if let reading = entry.reading, !reading.limits.isEmpty {
             let old = reading.isOld(entry.date), keys = Key.allCases.filter { $0 != .fable || reading.limits[$0] != nil }
-            if wide {
+            if layout == .closest, let key = closest(reading.limits, now: entry.date) {
+                ClosestView(key: key, limit: reading.limits[key], asOf: old ? asOf(reading) : nil, now: entry.date)
+            } else if layout == .circles {
+                VStack(spacing: 7) {
+                    circles(reading, keys, old: old)
+                    if old { Text(asOf(reading)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                }
+            } else if wide {
                 HStack(spacing: 22) {
                     bars(reading, keys, old: old, height: 84).frame(width: 146)
                     words(reading, keys, old: old)
@@ -87,6 +125,16 @@ struct WidgetView: View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(keys, id: \.self) { WidgetColumn(key: $0, limit: reading.limits[$0], old: old, height: height, now: entry.date) }
         }
+        .opacity(old ? 0.5 : 1)
+    }
+
+    /// Side by side when there is room, and otherwise one above the other.
+    private func circles(_ reading: Reading, _ keys: [Key], old: Bool) -> some View {
+        let stack = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 0)) : AnyLayout(VStackLayout(alignment: .leading, spacing: old ? 8 : 11))
+        return stack {
+            ForEach(keys, id: \.self) { WidgetCircle(key: $0, limit: reading.limits[$0], old: old, wide: wide, now: entry.date) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(old ? 0.5 : 1)
     }
 
@@ -124,8 +172,6 @@ struct WidgetColumn: View {
     var old: Bool
     var height: CGFloat
     var now: Date
-    @Environment(\.widgetRenderingMode) private var rendering
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var marks
 
     var body: some View {
         let rate = old ? nil : pace(key, limit, now: now), danger = old ? .fine : risk(key, limit, now: now)
@@ -136,18 +182,104 @@ struct WidgetColumn: View {
             Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint, width: 18, height: height)
                 .padding(.top, 6)
                 .padding(.bottom, 7)
-            HStack(spacing: 2) { // macOS can draw widgets without color, so a mark says it as well
-                if danger != .fine, marks || rendering != .fullColor { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 8)) }
-                Text(key.name).fontWeight(.medium)
-            }
-            .font(.system(size: 11))
+            Name(key: key, danger: danger, size: 11)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(limit.map { limit in
-            "\(key.name): \(limit.pct)% used" + (limit.at.map { ", resets \(when($0, now: now))" } ?? "")
-        } ?? "\(key.name): not reported")
+        .accessibilityLabel(spoken(key, limit, now: now))
     }
+}
+
+struct WidgetCircle: View {
+    var key: Key
+    var limit: Limit?
+    var old: Bool
+    var wide: Bool
+    var now: Date
+
+    var body: some View {
+        let rate = old ? nil : pace(key, limit, now: now), danger = old ? .fine : risk(key, limit, now: now)
+        let size: CGFloat = wide ? (old ? 74 : 86) : (old ? 32 : 38)
+        let ring = Ring(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint, size: size, line: wide ? 8 : 4) {
+            Text(limit.map { wide ? "\($0.pct)%" : "\($0.pct)" } ?? "–")
+                .font(.system(size: wide ? 20 : 13, weight: .semibold)).monospacedDigit()
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, wide ? 11 : 6)
+        }
+        let detail = Text(old ? limit?.at.map { "Resets \(when($0, now: now))" } ?? "" : next(key, limit, now: now))
+            .font(.system(size: 11)).foregroundStyle(rate?.runsOut == nil ? Color.secondary : danger.tint)
+        Group {
+            if wide {
+                VStack(spacing: 0) {
+                    ring.padding(.bottom, 8)
+                    Name(key: key, danger: danger, size: 12)
+                    detail.padding(.top, 1)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 9) {
+                    ring
+                    VStack(alignment: .leading, spacing: 1) {
+                        Name(key: key, danger: danger, size: 12)
+                        detail
+                    }
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(key, limit, now: now))
+    }
+}
+
+struct ClosestView: View {
+    var key: Key
+    var limit: Limit?
+    var asOf: String?
+    var now: Date
+
+    var body: some View {
+        let old = asOf != nil, rate = old ? nil : pace(key, limit, now: now), danger = old ? .fine : risk(key, limit, now: now)
+        VStack(alignment: .leading, spacing: 0) {
+            Name(key: key, danger: danger, size: 13)
+            Spacer(minLength: 0)
+            Text(limit.map { "\($0.pct)%" } ?? "–")
+                .font(.system(size: 46, weight: .semibold)).monospacedDigit().foregroundStyle(danger.tint)
+                .padding(.leading, -2)
+                .opacity(old ? 0.5 : 1)
+            Meter(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint).padding(.top, 2).padding(.bottom, 12).opacity(old ? 0.5 : 1)
+            Text(asOf ?? next(key, limit, now: now))
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(rate?.runsOut == nil ? Color.secondary : danger.tint)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(key, limit, now: now))
+    }
+}
+
+/// macOS can draw widgets without color, so then a mark says that a limit is in trouble.
+struct Name: View {
+    var key: Key
+    var danger: Risk
+    var size: CGFloat
+    @Environment(\.widgetRenderingMode) private var rendering
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var marks
+
+    var body: some View {
+        HStack(spacing: 2) {
+            if danger != .fine, marks || rendering != .fullColor { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: size - 3)) }
+            Text(key.name).fontWeight(.medium)
+        }
+        .font(.system(size: size))
+    }
+}
+
+private func spoken(_ key: Key, _ limit: Limit?, now: Date) -> String {
+    guard let limit else { return "\(key.name): not reported" }
+    return "\(key.name): \(limit.pct)% used, \(next(key, limit, now: now))"
 }

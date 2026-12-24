@@ -25,9 +25,9 @@ enum Snapshot {
                 try save(SettingsView(model: .sample(24, 41, 38, update: state)) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "settings-\(name2)-\(name)")
             }
             for (state, reading) in readings {
-                for wide in [false, true] {
-                    let view = WidgetView(entry: Entry(date: Date(), reading: reading), wide: wide).padding(16).frame(width: wide ? 364 : 170, height: 170)
-                    try save(view, look, folder, "widget-\(state)-\(wide ? "medium" : "small")-\(name)")
+                for (layout, wide, kind) in [(Layout.bars, false, "bars-small"), (.bars, true, "bars-medium"), (.circles, false, "circles-small"), (.circles, true, "circles-medium"), (.closest, false, "closest-small")] {
+                    let view = WidgetView(entry: Entry(date: Date(), reading: reading), layout: layout, wide: wide).padding(16).frame(width: wide ? 364 : 170, height: 170)
+                    try save(view, look, folder, "widget-\(state)-\(kind)-\(name)")
                 }
             }
             for style in [Style.circles, .number] {

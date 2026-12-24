@@ -30,6 +30,8 @@ jobs:
           kill -0 $pid && echo "Running" && kill $pid
       - name: Update a real copy
         run: bash scripts/test-update.sh
+      - name: Keep the panel centered
+        run: bash scripts/test-panel.sh
       - name: Draw the screens
         run: bash scripts/snapshot.sh dist/screens
       - name: Photograph the download window

@@ -4,8 +4,9 @@ Each release takes its notes from the matching section here.
 
 ## 1.0.5
 
-- A desktop widget, in two sizes. Right-click the desktop, choose Edit Widgets, and look for Limits
+- Desktop widgets: bars, circles, or only the limit to watch. Right-click the desktop, choose Edit Widgets, and look for Limits
 - A new menu bar style: a circle for each limit with its number inside
+- The panel stays centered under the icon when you change the icon
 
 ## 1.0.4
 

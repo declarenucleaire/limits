@@ -403,6 +403,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(follow), name: name, object: item.button?.window)
+        }
 
         UNUserNotificationCenter.current().delegate = self
         model.changed = { [weak self] in self?.draw() }
@@ -416,9 +419,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         #if UPDATE_TEST
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in model.installUpdate() } // scripts/test-update.sh
         #endif
+        #if PANEL_TEST
+        testPanel() // scripts/test-panel.sh
+        #endif
         if !model.welcomed { // a menu bar app opens to nothing, so show where it went
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.openPanel() }
         }
+    }
+
+    /// The icon changes width with its style and numbers, and the panel's arrow keeps pointing at its middle.
+    @objc private func follow() {
+        guard popover.isShown, let button = item?.button else { return }
+        popover.positioningRect = button.bounds
     }
 
     /// Opening Limits again from Applications shows the panel.
@@ -457,6 +469,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }.joined(separator: ", ")
         button.toolTip = summary
         button.setAccessibilityLabel(summary)
+        DispatchQueue.main.async { [weak self] in self?.follow() } // once the icon has its new width
     }
 
     @objc private func pressed() {
@@ -490,6 +503,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         done([.banner, .sound])
     }
 }
+
+#if PANEL_TEST
+extension AppDelegate {
+    /// Opens the panel, goes through the icon styles, and prints how far the panel is from the middle of the icon.
+    private func testPanel() {
+        Task {
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            openPanel()
+            for style in [Style.bars, .circles, .number, .battery, .circles, .bars] {
+                model.style = style
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard let icon = item?.button?.window?.frame, let panel = popover.contentViewController?.view.window?.frame else { continue }
+                FileHandle.standardError.write(Data("PANEL \(style.rawValue) icon \(Int(icon.width)) wide, off by \(Int((panel.midX - icon.midX).rounded()))\n".utf8))
+            }
+            NSApp.terminate(nil)
+        }
+    }
+}
+#endif
 
 // MARK: - Panel
 

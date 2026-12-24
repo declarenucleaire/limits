@@ -37,7 +37,13 @@ The estimate assumes you'll carry on at your average rate so far, so a busy morn
 
 ## On your desktop
 
-Right-click the desktop, choose **Edit Widgets**, and drag **Limits** out. The small widget shows the bars, and the medium one adds the reset times and the summary. Click it to open the panel.
+Right-click the desktop, choose **Edit Widgets**, search for **Limits**, and drag one out:
+
+- **Bars:** the same bars as the panel. The medium size adds the reset times and the summary.
+- **Circles:** a circle for each limit, with when it resets or runs out.
+- **One to watch:** only the limit that will run out first, or the fullest one if you're on track.
+
+Click a widget to open the panel.
 
 The numbers come from the app, so keep Limits running. If it hasn't been able to check for an hour, the widget fades and says how old its numbers are.
 
@@ -86,7 +92,7 @@ bash build.sh
 | `Sources/App.swift` | Menu bar icon, panel and settings |
 | `Sources/Updater.swift` | Shows updates in the panel. [Sparkle](https://sparkle-project.org) downloads, verifies and installs them |
 | `Sources/Look.swift` | The colors and bar that the panel and widget share |
-| `Widget/` | The desktop widget |
+| `Widget/` | The desktop widgets |
 | `Tests/` | Logic checks, and the code that draws the screenshots |
 | `scripts/` | Makes the app bundle, the download and the screenshots |
 | `CHANGELOG.md` | What changed in each version |

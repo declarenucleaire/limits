@@ -17,6 +17,8 @@ eq("fast",verdict(rep(35,20,72),now:now).text,"At this pace, Session runs out 9:
 eq("used up",verdict(rep(100,40,60),now:now).text,"Session is used up until 11:30 PM")
 eq("late 88%",verdict(rep(20,69,88,"2026-12-22T23:38:00Z","2026-12-23T03:38:00Z"),now:now).text,"On track")
 eq("no session",rep(nil,6,10)[.session]==nil,true)
+eq("closest", closest(rep(35,20,72), now: now), .session); eq("closest when all is well", closest(rep(10,6,16), now: now), .fable); eq("closest of nothing", closest([:], now: now), nil)
+eq("next, running out", next(.session, rep(35,20,72)[.session], now: now), "Runs out 9:45 PM"); eq("next, fine", next(.fable, y[.fable], now: now), "Resets Fri 7 PM")
 eq("null limits",parseUsage("{\"usage_report\":{\"rate_limits\":null}}")==nil,true); eq("garbage",parseUsage("\"usage_report\" {")==nil,true)
 eq("signed out",isSignedOut("{\n \"loggedIn\": false\n}"),true); eq("signed in",isSignedOut("{\"loggedIn\":true}"),false); eq("no answer",isSignedOut(""),false)
 var seen:Seen?; var log:[String]=[]

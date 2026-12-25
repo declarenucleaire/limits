@@ -13,6 +13,7 @@ extension NSColor {
 }
 
 extension Risk {
+    /// For words, dark enough to read.
     var ink: NSColor {
         switch self {
         case .fine: return .labelColor
@@ -21,6 +22,10 @@ extension Risk {
         }
     }
     var tint: Color { self == .fine ? .primary : Color(nsColor: ink) }
+
+    /// For bars and rings. A yellow dark enough for words on white would be brown.
+    var paint: NSColor { self == .warm ? .pair(0xF0B400, 0xFFD60A) : ink }
+    var fill: Color { self == .fine ? .primary : Color(nsColor: paint) }
 }
 
 /// How much is used, with a line for how much of the time has passed.

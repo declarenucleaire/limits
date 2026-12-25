@@ -179,7 +179,7 @@ struct WidgetColumn: View {
             Text(limit.map { "\($0.pct)%" } ?? "–")
                 .font(.system(size: 17, weight: .semibold)).monospacedDigit().foregroundStyle(danger.tint)
                 .frame(height: 21) // the same for "100%", which is drawn smaller to fit
-            Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint, width: 18, height: height)
+            Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.fill, width: 18, height: height)
                 .padding(.top, 6)
                 .padding(.bottom, 7)
             Name(key: key, danger: danger, size: 11)
@@ -202,7 +202,7 @@ struct WidgetCircle: View {
     var body: some View {
         let rate = old ? nil : pace(key, limit, now: now), danger = old ? .fine : risk(key, limit, now: now)
         let size: CGFloat = wide ? (old ? 74 : 86) : (old ? 32 : 37)
-        let ring = Ring(pct: limit?.pct ?? 0, tint: danger.tint, size: size, line: wide ? 8 : 4) {
+        let ring = Ring(pct: limit?.pct ?? 0, tint: danger.fill, size: size, line: wide ? 8 : 4) {
             Text(limit.map { wide ? "\($0.pct)%" : "\($0.pct)" } ?? "–")
                 .font(.system(size: wide ? 20 : 13, weight: .semibold)).monospacedDigit()
                 .minimumScaleFactor(0.7)
@@ -250,7 +250,7 @@ struct ClosestView: View {
                 .font(.system(size: 46, weight: .semibold)).monospacedDigit().foregroundStyle(danger.tint)
                 .padding(.leading, -2)
                 .opacity(old ? 0.5 : 1)
-            Meter(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.tint).padding(.top, 2).padding(.bottom, 12).opacity(old ? 0.5 : 1)
+            Meter(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.fill).padding(.top, 2).padding(.bottom, 12).opacity(old ? 0.5 : 1)
             Text(asOf ?? next(key, limit, now: now))
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(rate?.runsOut == nil ? Color.secondary : danger.tint)
         }

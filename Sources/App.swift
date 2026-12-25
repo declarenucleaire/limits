@@ -299,7 +299,7 @@ func menuIcon(_ style: Style, _ model: Model) -> NSImage {
     let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
     let values = model.keys.map { key -> (pct: CGFloat, ink: NSColor) in
         let limit = model.limits[key]
-        let danger = risk(key, limit, now: Date()), hue: NSColor = danger == .fine ? .systemBlue : danger.ink
+        let danger = risk(key, limit, now: Date()), hue: NSColor = danger == .fine ? .systemBlue : danger.paint
         return (CGFloat(limit?.pct ?? 0) / 100, color ? hue : NSColor.black.withAlphaComponent(faint))
     }
     let track = color ? NSColor.gray.withAlphaComponent(0.45) : NSColor.black.withAlphaComponent(0.3 * faint)
@@ -348,7 +348,7 @@ private func circles(_ model: Model) -> NSImage {
     let ink = color ? NSColor.labelColor : NSColor.black.withAlphaComponent(faint)
     let track = color ? NSColor.gray.withAlphaComponent(0.45) : NSColor.black.withAlphaComponent(0.25 * faint)
     let values = model.numbered.map { key -> (pct: Int?, ink: NSColor) in
-        let danger = risk(key, model.limits[key], now: Date()), hue: NSColor = danger == .fine ? .systemBlue : danger.ink
+        let danger = risk(key, model.limits[key], now: Date()), hue: NSColor = danger == .fine ? .systemBlue : danger.paint
         return (model.limits[key]?.pct, color ? hue : ink)
     }
     let size: CGFloat = 20, gap: CGFloat = 4, line: CGFloat = 2
@@ -669,7 +669,7 @@ struct LimitColumn: View {
         VStack(spacing: 0) {
             Text(limit.map { "\($0.pct)%" } ?? "–")
                 .font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(tint)
-            Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: tint)
+            Bar(pct: limit?.pct ?? 0, passed: rate?.passed, tint: danger.fill)
             .padding(.top, 8)
             .padding(.bottom, 10)
             HStack(spacing: 3) {

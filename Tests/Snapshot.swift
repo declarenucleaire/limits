@@ -12,7 +12,7 @@ enum Snapshot {
 
         for (look, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
             let states: [(String, Model)] = [
-                ("on-track", .sample(24, 41, 38)), ("running-out", .sample(35, 41, 82)), ("early", .sample(35, 41, 68)), ("used-up", .sample(100, 41, 60)),
+                ("on-track", .sample(24, 41, 38)), ("running-out", .sample(35, 41, 82)), ("early", .sample(24, 41, 68)), ("used-up", .sample(100, 41, 60)),
                 ("missing-row", .sample(nil, 6, 10)), ("sign-in", .sample(0, 0, 0, problem: .signedOut)),
                 ("welcome", .sample(24, 41, 38, welcomed: false)), ("update", .sample(24, 41, 38, update: .available("1.0.8"))), ("downloading", .sample(24, 41, 38, update: .downloading(0.4))), ("update-failed", .sample(24, 41, 38, update: .installFailed)),
                 ("no-fable", .sample(24, 41, nil)), ("offline", .sample(24, 41, 38, problem: .failed)),
@@ -42,7 +42,7 @@ enum Snapshot {
     }
 
     @MainActor static var readings: [(String, Reading?)] {
-        [("on-track", (24, 41, 38, 0.0)), ("running-out", (35, 41, 82, 0)), ("early", (35, 41, 68, 0)), ("used-up", (24, 100, 60, 0)), ("no-fable", (24, 41, nil, 0)), ("old", (24, 41, 38, -2.0))]
+        [("on-track", (24, 41, 38, 0.0)), ("running-out", (35, 41, 82, 0)), ("early", (24, 41, 68, 0)), ("used-up", (24, 100, 60, 0)), ("no-fable", (24, 41, nil, 0)), ("old", (24, 41, 38, -2.0))]
             .map { (name: String, n: (Int, Int, Int?, Double)) in
                 (name, Reading(limits: Model.sample(n.0, n.1, n.2).limits, at: Date().addingTimeInterval(n.3 * 3600)))
             } + [("empty", nil)]

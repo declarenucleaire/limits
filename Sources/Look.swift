@@ -2,25 +2,30 @@
 import AppKit
 import SwiftUI
 
-extension Color {
-    static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+extension NSColor {
+    /// One color for light surroundings and one for dark.
+    static func pair(_ light: UInt32, _ dark: UInt32) -> NSColor {
         func color(_ hex: UInt32) -> NSColor {
             NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
         }
-        return Color(nsColor: NSColor(name: nil) { look in
-            look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light)
-        })
+        return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? color(dark) : color(light) }
     }
 }
 
 extension Risk {
-    var tint: Color {
+    /// For words, dark enough to read.
+    var ink: NSColor {
         switch self {
-        case .fine: return .primary
-        case .warm: return .pair(0xA86200, 0xFFB340)
-        case .hot: return .pair(0xCF3310, 0xFF6A48)
+        case .fine: return .labelColor
+        case .warm: return .pair(0x8A6A00, 0xFFD60A)
+        case .hot: return .pair(0xD01F3C, 0xFF5A66)
         }
     }
+    var tint: Color { self == .fine ? .primary : Color(nsColor: ink) }
+
+    /// For bars and rings. A yellow dark enough for words on white would be brown.
+    var paint: NSColor { self == .warm ? .pair(0xF0B400, 0xFFD60A) : ink }
+    var fill: Color { self == .fine ? .primary : Color(nsColor: paint) }
 }
 
 /// How much is used, with a line for how much of the time has passed.

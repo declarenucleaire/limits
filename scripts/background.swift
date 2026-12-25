@@ -7,7 +7,7 @@ let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 
 func draw() {
     // Light in dark mode too: over a picture, Finder always writes the names in black.
-    NSColor(srgbRed: 0.945, green: 0.937, blue: 0.918, alpha: 1).setFill()
+    NSColor(srgbRed: 0.949, green: 0.949, blue: 0.953, alpha: 1).setFill()
     NSRect(origin: .zero, size: size).fill()
 
     let middle = NSMutableParagraphStyle()
@@ -28,7 +28,7 @@ func draw() {
     arrow.lineWidth = 6
     arrow.lineCapStyle = .round
     arrow.lineJoinStyle = .round
-    NSColor(srgbRed: 0.91, green: 0.42, blue: 0.23, alpha: 1).setStroke()
+    NSColor(srgbRed: 0.106, green: 0.106, blue: 0.102, alpha: 1).setStroke()
     arrow.stroke()
 }
 

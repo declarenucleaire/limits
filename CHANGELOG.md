@@ -2,6 +2,10 @@
 
 Each release takes its notes from the matching section here.
 
+## 1.0.7
+
+- A new icon, and new warning colors: yellow for an early warning, red when you're set to run out
+
 ## 1.0.6
 
 - The panel now reliably stays centered under the icon. In 1.0.5 it could still be off to one side now and then

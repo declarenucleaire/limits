@@ -6,7 +6,7 @@
 
 Your Claude limits in the Mac menu bar and on your desktop, and whether you'll run out before they reset.
 
-<a href="https://github.com/declarenucleaire/limits/releases/latest/download/Limits.dmg"><img src="docs/download.svg" width="236" height="52" alt="Download for Mac"></a>
+<a href="https://github.com/declarenucleaire/limits/releases/latest/download/Limits.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/download-dark.svg"><img src="docs/download.svg" width="236" height="52" alt="Download for Mac"></picture></a>
 
 Free. macOS 14 or later, Apple silicon and Intel. Signed and notarized by Apple.
 

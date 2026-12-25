@@ -2,6 +2,10 @@
 
 Each release takes its notes from the matching section here.
 
+## 1.0.8
+
+- Easier to read in light mode: an early warning now has black words, with a yellow bar and sign
+
 ## 1.0.7
 
 - A new icon, and new warning colors: yellow for an early warning, red when you're set to run out

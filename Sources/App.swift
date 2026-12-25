@@ -175,7 +175,7 @@ final class Model: ObservableObject {
     // MARK: Updates
 
     #if SNAPSHOT
-    static let version = "1.0.7"
+    static let version = "1.0.8"
     #else
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     #endif
@@ -299,7 +299,7 @@ func menuIcon(_ style: Style, _ model: Model) -> NSImage {
     let color = model.color && !model.stale, faint: CGFloat = model.stale ? 0.45 : 1
     let values = model.keys.map { key -> (pct: CGFloat, ink: NSColor) in
         let limit = model.limits[key]
-        let danger = risk(key, limit, now: Date()), hue: NSColor = danger == .fine ? .systemBlue : danger.paint
+        let danger = risk(key, limit, now: Date()), hue = danger.paint
         return (CGFloat(limit?.pct ?? 0) / 100, color ? hue : NSColor.black.withAlphaComponent(faint))
     }
     let track = color ? NSColor.gray.withAlphaComponent(0.45) : NSColor.black.withAlphaComponent(0.3 * faint)
@@ -348,7 +348,7 @@ private func circles(_ model: Model) -> NSImage {
     let ink = color ? NSColor.labelColor : NSColor.black.withAlphaComponent(faint)
     let track = color ? NSColor.gray.withAlphaComponent(0.45) : NSColor.black.withAlphaComponent(0.25 * faint)
     let values = model.numbered.map { key -> (pct: Int?, ink: NSColor) in
-        let danger = risk(key, model.limits[key], now: Date()), hue: NSColor = danger == .fine ? .systemBlue : danger.paint
+        let danger = risk(key, model.limits[key], now: Date()), hue = danger.paint
         return (model.limits[key]?.pct, color ? hue : ink)
     }
     let size: CGFloat = 20, gap: CGFloat = 4, line: CGFloat = 2
@@ -617,7 +617,7 @@ struct Overview: View {
         } else {
             let summary = verdict(model.limits, now: now)
             HStack(spacing: 5) {
-                if summary.risk != .fine { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).accessibilityHidden(true) }
+                if summary.risk != .fine { Sign(risk: summary.risk, size: 12) }
                 Text(summary.text).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.85)
             }
             .foregroundStyle(summary.risk.tint)
@@ -673,7 +673,7 @@ struct LimitColumn: View {
             .padding(.top, 8)
             .padding(.bottom, 10)
             HStack(spacing: 3) {
-                if marks, danger != .fine { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 10)).foregroundStyle(tint) }
+                if marks, danger != .fine { Sign(risk: danger, size: 10) }
                 Text(key.name).fontWeight(.semibold)
             }
             if loaded {

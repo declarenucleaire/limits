@@ -14,14 +14,14 @@ enum Snapshot {
             let states: [(String, Model)] = [
                 ("on-track", .sample(24, 41, 38)), ("running-out", .sample(35, 41, 82)), ("used-up", .sample(100, 41, 60)),
                 ("missing-row", .sample(nil, 6, 10)), ("sign-in", .sample(0, 0, 0, problem: .signedOut)),
-                ("welcome", .sample(24, 41, 38, welcomed: false)), ("update", .sample(24, 41, 38, update: .available("1.0.7"))), ("downloading", .sample(24, 41, 38, update: .downloading(0.4))), ("update-failed", .sample(24, 41, 38, update: .installFailed)),
+                ("welcome", .sample(24, 41, 38, welcomed: false)), ("update", .sample(24, 41, 38, update: .available("1.0.8"))), ("downloading", .sample(24, 41, 38, update: .downloading(0.4))), ("update-failed", .sample(24, 41, 38, update: .installFailed)),
                 ("no-fable", .sample(24, 41, nil)), ("offline", .sample(24, 41, 38, problem: .failed)),
             ]
             for (state, model) in states {
                 try save(Overview(model: model) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "\(state)-\(name)")
             }
             try save(SettingsView(model: .sample(24, 41, 38)) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "settings-\(name)")
-            for (state, name2) in [(UpdateState.current, "current"), (.available("1.0.7"), "available"), (.checkFailed, "failed")] {
+            for (state, name2) in [(UpdateState.current, "current"), (.available("1.0.8"), "available"), (.checkFailed, "failed")] {
                 try save(SettingsView(model: .sample(24, 41, 38, update: state)) {}.frame(width: 300).fixedSize(horizontal: false, vertical: true), look, folder, "settings-\(name2)-\(name)")
             }
             for (state, reading) in readings {

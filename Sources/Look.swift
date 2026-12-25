@@ -13,19 +13,40 @@ extension NSColor {
 }
 
 extension Risk {
-    /// For words, dark enough to read.
-    var ink: NSColor {
+    /// For bars and rings.
+    var fill: Color {
         switch self {
-        case .fine: return .labelColor
-        case .warm: return .pair(0x8A6A00, 0xFFD60A)
+        case .fine: return .primary
+        case .warm: return Color(nsColor: .pair(0xFFC800, 0xFFD60A))
+        case .hot: return Color(nsColor: .pair(0xD01F3C, 0xFF5A66))
+        }
+    }
+
+    /// For words. A yellow dark enough to read on white is brown, so in light mode they stay black and the bar and sign are yellow.
+    var tint: Color { self == .warm ? Color(nsColor: .pair(0x262626, 0xFFD60A)) : fill }
+
+    /// For the menu bar, where the bars are tiny and need a deeper yellow to stand out.
+    var paint: NSColor {
+        switch self {
+        case .fine: return .systemBlue
+        case .warm: return .pair(0xF0B400, 0xFFD60A)
         case .hot: return .pair(0xD01F3C, 0xFF5A66)
         }
     }
-    var tint: Color { self == .fine ? .primary : Color(nsColor: ink) }
+}
 
-    /// For bars and rings. A yellow dark enough for words on white would be brown.
-    var paint: NSColor { self == .warm ? .pair(0xF0B400, 0xFFD60A) : ink }
-    var fill: Color { self == .fine ? .primary : Color(nsColor: paint) }
+/// The warning sign: black on yellow, or white on red.
+struct Sign: View {
+    var risk: Risk
+    var size: CGFloat
+
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(risk == .warm ? Color.black : .white, risk.fill)
+            .font(.system(size: size))
+            .accessibilityHidden(true)
+    }
 }
 
 /// How much is used, with a line for how much of the time has passed.
